@@ -37,7 +37,7 @@ def review(v):
   return "review" if v.speed_ms**2 * min(abs(a), abs(b)) > 2 else "low"
 
 
-def experiment():
+def experiment(classify=review):
   rows = []
   for speed in (10, 15, 20, 25):
     for radius in (50, 100, 200, 500):
@@ -54,7 +54,7 @@ def experiment():
           ("straight", replace(base, camera_curvature=0), False),
           ("shared_error", base, False)):
           rows.append(dict(case=case, truth=same_curve and speed**2/radius > 2,
-                           map_only=speed**2*abs(k)>2, combined=review(view)=="review"))
+                           map_only=speed**2*abs(k)>2, combined=classify(view)=="review"))
   return {method: dict(fp=sum(r[method] and not r["truth"] for r in rows),
                        fn=sum(not r[method] and r["truth"] for r in rows), samples=len(rows))
           for method in ("map_only", "combined")}
