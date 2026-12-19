@@ -16,6 +16,7 @@ from datetime import datetime
 ROOT = Path(__file__).resolve().parent
 CASES = {"original": "ort latest.onnx input.raw result.bin 2",
          "optimized": "ort fp.onnx input.raw result.bin 2",
+         "compact": "ort fp.onnx input.raw result.bin 3 compact",
          "split_cpu": "hybrid cpu input.raw result.bin",
          "split_gpu": "hybrid cl input.raw result.bin"}
 
@@ -97,7 +98,7 @@ class Device:
                      " && echo FINISHED")
     if not text.endswith("FINISHED") or re.search(r"error:|enqueue .*error|failed to",text,re.I):
       raise RuntimeError("실행 실패 또는 장치 미지원")
-    stats = {k:float(v) for k,v in re.findall(r"(backend|ops|frames|mean_ms|median_ms|p95_ms|first_ms)=([0-9.]+)",text)}
+    stats = {k:float(v) for k,v in re.findall(r"(backend|ops|frames|peak_kb|rss_kb|mean_ms|median_ms|p95_ms|first_ms)=([0-9.]+)",text)}
     if stats.get("frames")!=32 or not stats.get("median_ms") or not stats.get("p95_ms"):
       raise ValueError("Missing metrics")
     if name=="split_gpu" and (stats.get("backend")!=3 or not stats.get("ops")):
