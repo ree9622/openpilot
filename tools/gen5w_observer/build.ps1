@@ -12,6 +12,6 @@ $files = (Get-ChildItem -Path $classes -Filter 'NavProbe*.class').FullName
 if ($LASTEXITCODE) {throw 'd8'}
 Copy-Item NEMESIS.data,NEMESIS.sh -Destination $usb
 Copy-Item observe.py -Destination $dest
-python -m unittest -v test_observe test_baseline
+python -m unittest -v test_observe test_baseline test_replay
 if ($LASTEXITCODE) {throw 'tests'}
 Compress-Archive -Path "$usb/*" -DestinationPath "$dest/Gen5W-USB.zip" -Force
