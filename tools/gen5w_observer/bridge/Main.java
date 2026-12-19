@@ -40,7 +40,7 @@ public final class Main extends Activity {
     panel.setOrientation(LinearLayout.VERTICAL);
     panel.setPadding(28,15,28,15);
     scroll.setBackgroundColor(BG);panel.setBackgroundColor(BG);scroll.addView(panel);
-    line(panel,"콤마 내비 연결    /    정차 진단   1.1",26);
+    line(panel,"콤마 내비 연결    /    정차 진단   1.2",26);
     line(panel,"수신기와 같은 무선망에서 연결 파일을 준비하세요.\n차량 제어 없음  ·  화면을 벗어나면 종료",17);
     Button wifi=new Button(this);
     style(wifi,0xff14568b);

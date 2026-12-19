@@ -3,7 +3,7 @@ version=1.0
 id=c2nav.observer
 name=Comma Nav Observer
 types=application
-package-version=1.1
+package-version=1.2
 short-desc=Wi-Fi setup and navigation diagnostics
 
 [app.0]
