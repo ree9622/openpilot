@@ -3,16 +3,16 @@ version=1.1
 type=list
 
 [package.0]
-path=C2Kit11/Nav11.zip
-name=01 Comma Nav Observer 1.1
+path=C2Kit12/Nav12.zip
+name=01 Comma Nav Observer 1.2
 short-desc=Wi-Fi setup and high contrast navigation diagnostics
 
 [package.1]
-path=C2Kit11/Codecs.zip
+path=C2Kit12/Codecs.zip
 name=02 Media Codecs 2.2
 short-desc=Check compatibility before installing for SmartTube
 
 [package.2]
-path=C2Kit11/SmartTube.zip
-name=03 SmartTube 32.97
-short-desc=Parked only. Needs Media Codecs 2.1+ and NEMESIS 1.17.3+
+path=C2Kit12/SmartTube.zip
+name=03 SmartTube 32.80.1
+short-desc=Parked only. Needs Media Codecs 2.1+ and NEMESIS 1.16+

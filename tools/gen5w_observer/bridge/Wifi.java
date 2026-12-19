@@ -19,7 +19,32 @@ public final class Wifi extends Activity {
   final Handler handler=new Handler();
   boolean listening;
   int pending=-1;
-  long deadline;
+  long deadline,enableUntil;
+  boolean enablingSeen;
+  String hotspot(){
+    try{
+      Intent i=registerReceiver(null,new IntentFilter("android.net.wifi.WIFI_AP_STATE_CHANGED"));
+      int ap=i==null?-1:i.getIntExtra("wifi_state",-1);
+      if(ap==13)return "핫스팟 켜짐";
+      if(ap==11)return "핫스팟 꺼짐";
+      if(ap==12)return "핫스팟 켜는 중";
+      if(ap==10)return "핫스팟 끄는 중";
+    }catch(RuntimeException ignored){}
+    return "핫스팟 미확인";
+  }
+  void progress(int mode){
+    if(enableUntil==0)return;
+    if(mode==WifiManager.WIFI_STATE_ENABLED){
+      enableUntil=0;note.setText("켜짐 확인  ·  검색을 눌러주세요.");return;
+    }
+    if(mode==WifiManager.WIFI_STATE_ENABLING)enablingSeen=true;
+    long left=enableUntil-SystemClock.elapsedRealtime();
+    if(left>0)note.setText("켜기 요청 접수  ·  상태 확인 중 "+((left+999)/1000)+"초");
+    else{
+      enableUntil=0;
+      note.setText((enablingSeen?"켜는 중까지 확인":"켜짐 전환 미확인")+"  ·  15초 경과. 시스템 설정을 확인하세요.");
+    }
+  }
   final Runnable poll=new Runnable(){ public void run(){
     refresh();
     handler.postDelayed(this,1500);
@@ -67,9 +92,16 @@ public final class Wifi extends Activity {
     small(row,"뒤로",new Runnable(){public void run(){finish();}});
     small(row,"와이파이 켜기",new Runnable(){public void run(){
       if(wifi.isWifiEnabled()){note.setText("이미 켜져 있습니다. 검색을 눌러주세요.");return;}
-      note.setText(wifi.setWifiEnabled(true)?"켜진 뒤 검색을 눌러주세요.":"기기에서 켜기를 거부했습니다.");
+      if(enableUntil!=0)return;
+      pending=-1;
+      if(!wifi.setWifiEnabled(true)){note.setText("기기에서 켜기를 거부했습니다.");return;}
+      enablingSeen=false;enableUntil=SystemClock.elapsedRealtime()+15000;refresh();
     }});
     small(row,"검색",new Runnable(){public void run(){search();}});
+    small(row,"시스템 설정",new Runnable(){public void run(){
+      try{startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));}
+      catch(ActivityNotFoundException e){note.setText("차량에서 와이파이 설정 화면을 제공하지 않습니다.");}
+    }});
     panel.setFocusableInTouchMode(true);
     panel.requestFocus();
     name=field("핫스팟 이름 직접 입력 또는 아래 목록에서 선택",false);
@@ -83,12 +115,13 @@ public final class Wifi extends Activity {
     try{
       if(wifi==null){state.setText("와이파이 서비스 없음");return;}
       int mode=wifi.getWifiState();
+      progress(mode);
       WifiInfo info=wifi.getConnectionInfo();
       int ip=info==null?0:info.getIpAddress();
       String addr=ip==0?"주소 없음":String.format(Locale.US,"%d.%d.%d.%d",ip&255,ip>>8&255,ip>>16&255,ip>>>24);
       String[] modes={"끄는 중","꺼짐","켜는 중","켜짐","미확인"};
       state.setText("와이파이 "+(mode>=0&&mode<5?modes[mode]:"미확인")+"   ·   "+addr+
-        (info==null?"":"   ·   "+info.getSupplicantState()));
+        "   ·   "+hotspot());
       if(pending>=0){
         if(info!=null&&info.getNetworkId()==pending&&info.getSupplicantState()==SupplicantState.COMPLETED&&ip!=0){
           note.setText("연결됨  ·  네메시스의 무선 디버깅 주소를 확인하세요.");pending=-1;
@@ -99,6 +132,7 @@ public final class Wifi extends Activity {
     }catch(RuntimeException e){state.setText("상태 읽기 제한");}
   }
   void search(){
+    if(enableUntil!=0)return;
     if(!wifi.isWifiEnabled()){note.setText("와이파이를 먼저 켜주세요.");return;}
     if(Build.VERSION.SDK_INT>=23&&checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)!=0){
       requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION},7);return;
@@ -126,6 +160,7 @@ public final class Wifi extends Activity {
   }
   static String quote(String s){return "\""+s.replace("\\","\\\\").replace("\"","\\\"")+"\"";}
   void connect(){
+    if(enableUntil!=0)return;
     if(!wifi.isWifiEnabled()){note.setText("와이파이를 먼저 켜주세요.");return;}
     String s=name.getText().toString(),pw=password.getText().toString();
     if(s.trim().isEmpty()||s.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>32){note.setText("핫스팟 이름을 확인하세요.");return;}
