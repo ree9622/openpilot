@@ -14,7 +14,8 @@ def build(lab, target):
   m=lab/"mnn"
   arm=next(m.glob("mnn_*_android_*/arm64-v8a"))
   target.mkdir()
-  mapping={"ort":lab/"mem23-arm64-v8a","paired":lab/"pair23-arm64-v8a",
+  mapping={"linear8.onnx":lab/"minilab/linear8.onnx","point8.onnx":lab/"minilab/aux/point8.onnx",
+           "ort":lab/"mem23-arm64-v8a","paired":lab/"pair23-arm64-v8a",
            "c2.onnx":src.parents[1]/"selfdrive/modeld/models/supercombo.onnx","hybrid":m/"replay-mnn",
            "libonnxruntime.so":lab/"ort20/jni/arm64-v8a/libonnxruntime.so",
            **{n:arm/n for n in ("libMNN_CL.so","libMNN.so","libc++_shared.so")},

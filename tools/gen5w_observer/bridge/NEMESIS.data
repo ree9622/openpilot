@@ -1,0 +1,13 @@
+[nemesis]
+version=1.0
+id=c2nav.observer
+name=Comma Nav Observer
+types=application
+package-version=1.0
+short-desc=Offline pairing and navigation diagnostics
+
+[app.0]
+kind=apk
+path=Observer.apk
+package=io.c2nav.observer
+component=io.c2nav.observer/io.c2nav.observer.Main

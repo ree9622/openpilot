@@ -9,18 +9,19 @@ HASHES={"lane2":"260ae36d31ec4c75f591861a24f28af84ac5913a3f9dca87cd51a534e59146d
         "c_l2":"e7a90351e29e0d91682b40866252170ff3e6e382d82dccb70046cd91a2630139"}
 
 
-def unpack(root,name):
+def unpack(root,name,train=False):
   p=root/(name+".tar.gz")
   h=hashlib.sha256()
   with p.open("rb") as f:
     for buf in iter(lambda:f.read(2**20),b""): h.update(buf)
   if h.hexdigest()!=HASHES[name]: raise ValueError("archive")
-  dest=root/name
-  dest.mkdir(exist_ok=True)
+  split="train" if train else "val"
+  dest=root/"aux/train" if train else root/name
+  dest.mkdir(parents=True,exist_ok=True)
   seen=set()
   with tarfile.open(p,"r|gz") as t:
     for entry in t:
-      if not entry.isfile() or not re.fullmatch(r"(?:[\w.-]+/)*(?:images|labels)/val/[\w-]+\.(?:jpg|json|txt)",entry.name): continue
+      if not entry.isfile() or not re.fullmatch(rf"(?:[\w.-]+/)*(?:images|labels)/{split}/[\w-]+\.(?:jpg|json|txt)",entry.name): continue
       filename=Path(entry.name).name
       if filename in seen or entry.size>5000000: raise ValueError(filename)
       seen.add(filename)
@@ -29,4 +30,4 @@ def unpack(root,name):
 
 
 if __name__=="__main__":
-  unpack(Path(sys.argv[1]),sys.argv[2])
+  unpack(Path(sys.argv[1]),sys.argv[2],"--train" in sys.argv)

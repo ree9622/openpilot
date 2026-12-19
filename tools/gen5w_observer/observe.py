@@ -77,7 +77,7 @@ class Receiver:
     return dict(seq=seq, kind=kind, fields=fields, age_ms=now_ms-ts)
 
 
-def listen(config, output, seconds):
+def listen(config, output, seconds, on_ready=None):
   address, key = pairing(config)
   receiver = Receiver(key)
   counts = Counter()
@@ -90,13 +90,15 @@ def listen(config, output, seconds):
       print("ready", flush=True)
       while time.monotonic() - start < seconds and stream.tell() < 4000000:
         try:
-          packet, _ = sock.recvfrom(513)
+          packet, peer = sock.recvfrom(513)
         except socket.timeout:
           continue
         event = receiver.parse(packet, int(time.time()*1000))
         if event is None:
           counts["rejected"] += 1
           continue
+        if on_ready is not None and event["kind"] == "ready" and not event["fields"] and event["seq"]==1:
+          on_ready(sock,peer,key,packet)
         counts[event["kind"]] += 1
         event["elapsed_ms"] = int((time.monotonic()-start)*1000)
         print(json.dumps(event, separators=(",", ":")), file=stream, flush=True)
@@ -104,7 +106,7 @@ def listen(config, output, seconds):
   return 0 if any(counts[k] for k in KINDS - {"ready"}) else 2
 
 
-def main():
+def main(on_ready=None):
   p = argparse.ArgumentParser()
   p.add_argument("pair")
   p.add_argument("--new", metavar="RECEIVER_IPV4")
@@ -121,7 +123,7 @@ def main():
     return 0
   if not args.out:
     p.error("--out required")
-  return listen(args.pair, args.out, args.seconds)
+  return listen(args.pair, args.out, args.seconds, on_ready)
 
 
 if __name__ == "__main__":
