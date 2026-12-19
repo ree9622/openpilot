@@ -9,13 +9,15 @@
 #include <vector>
 
 int main(int argc, char** argv) try {
-  if (argc != 4) throw std::runtime_error("model input.raw output.f32");
+  if (argc != 4 && argc != 5) throw std::runtime_error("model input.raw output.f32 [threads]");
+  int threads = argc == 5 ? std::stoi(argv[4]) : 2;
+  if (threads < 1 || threads > 4) throw std::runtime_error("threads");
   std::ifstream input(argv[2], std::ios::binary);
   std::ofstream output(argv[3], std::ios::binary);
   if (!input || !output) throw std::runtime_error("file open");
   Ort::Env env(ORT_LOGGING_LEVEL_ERROR, "offline");
   Ort::SessionOptions opts;
-  opts.SetIntraOpNumThreads(2);
+  opts.SetIntraOpNumThreads(threads);
   Ort::Session session(env, argv[1], opts);
   Ort::AllocatorWithDefaultOptions alloc;
   const char* names[] = {"new_img","desire","traffic_convention","action_t","state_img_q","state_desire_q","state_feat_q"};
@@ -40,12 +42,14 @@ int main(int argc, char** argv) try {
   delay[1] = .3f;
   int count = 0;
   double ms = 0;
+  std::vector<double> times;
   while (input.peek() != EOF) {
     if (!input.read(static_cast<char*>(tensors[0].GetTensorMutableRawData()), 2*6*128*256))
       throw std::runtime_error("partial frame");
     auto start = std::chrono::steady_clock::now();
     auto out = session.Run(Ort::RunOptions{nullptr}, names, tensors.data(), 7, results, 4);
-    ms += std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+    times.push_back(std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count());
+    ms += times.back();
     auto info = out[0].GetTensorTypeAndShapeInfo();
     if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT || info.GetElementCount() != 2580)
       throw std::runtime_error("unexpected output");
@@ -56,6 +60,11 @@ int main(int argc, char** argv) try {
     ++count;
   }
   if (!count || !output.flush()) throw std::runtime_error("file error");
+  if (times.size()>1) {
+    std::sort(times.begin()+1,times.end());
+    std::cout << "threads=" << threads << " first_ms=" << times[0] << " median_ms=" << times[times.size()/2]
+              << " p95_ms=" << times[size_t(std::ceil(.95*(times.size()-1)))] << " ";
+  }
   std::cout << "frames=" << count << " mean_ms=" << ms/count << std::endl;
   return 0;
 } catch (const std::exception& e) {
