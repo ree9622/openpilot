@@ -47,6 +47,7 @@ class Bridge:
         buf[:6] = buf[6:]
         buf[6:] = view
       raw = self.session.run(["outputs"], self.state)[0][0]
+      self.last = raw
       result = decode(raw, True)
       self.state["initial_state"] = raw[None, -512:].copy()
       return result
