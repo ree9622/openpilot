@@ -1,0 +1,60 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>콤마 2 개인판 검토</title><style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f3;color:#193343;font:16px/1.65 "Malgun Gothic",sans-serif;font-variant-numeric:tabular-nums}main{max-width:970px;margin:auto;padding:24px}
+header,section{padding:24px;border-radius:14px;margin-bottom:18px;background:white}header{background:#103346;color:#f4fbff}header b{color:#8de3cd}
+h1,h2,p{margin:6px 0 12px}h1,h2{letter-spacing:-.05em}h2{font-size:22px}small{color:#506574}strong{color:#007566}select{font:inherit;max-width:100%;background:white;color:inherit;border:1px solid #869fae;padding:6px 10px;border-radius:7px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}table{width:100%;border-collapse:collapse;text-align:right}th,td{padding:10px 4px;border-bottom:1px solid #dbe6e8}th:first-child,td:first-child{text-align:left}
+i{background:#008475;display:block;height:6px;margin-top:5px;border-radius:3px}td:last-child i{background:#c96934}.note{background:#f0f6f6;border-radius:10px;padding:12px;margin-top:16px}#items{max-height:350px;overflow:auto}#items p{border-bottom:1px solid #dce4e6;padding:9px 0}#items b{color:#077968}
+.graph{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center;margin:16px 0}svg{width:100%;background:#133345;border-radius:12px}#facts b{color:#087467}a{color:#a4f2e1;text-decoration:none;margin-right:18px}
+@media(max-width:660px){main,section,header{padding:12px}body{font-size:14px}h1{font-size:23px}h2{font-size:18px}.graph{grid-template-columns:1fr}table{font-size:12px}}
+</style>
+<main><header><b>콤마 2　/　오프라인 검토</b><h1>개인판에서 무엇을 유지할까</h1>
+<p>가상 조향 24회 · 개인 변경 46건 · 단속 자료 12,135건</p><a href="#sim">조향 비교</a><a href="#list">개인 변경</a><a href="#map">곡선과 단속</a></header>
+<section id="sim"><div class="row"><h2>01　조향 추종과 출력 변동</h2><select id="case" aria-label="입력 조건"></select></div>
+<p>각 조건에서 같은 목표값을 주고 180초 중 후반 90초를 비교했습니다. 막대가 짧을수록 해당 지표가 작습니다.</p>
+<table><thead><tr><th>개인판 기능</th><th>추종 오차</th><th>초당 출력 총변동</th></tr></thead><tbody id="scores"></tbody></table>
+<p class="note" id="observation"></p><small>추종 오차는 횡가속도 오차의 제곱평균제곱근입니다. 출력 총변동은 정규화된 명령의 변화량을 절댓값으로 합산한 값입니다. 두 지표는 가상 모형에서 계산했으며 실제 핸들 떨림 측정값이 아닙니다.</small></section>
+<section id="list"><div class="row"><h2>02　개인판 변경 내역</h2><select id="filter" aria-label="권고 분류"></select></div>
+<p>현행 유지 4 · 부분 채택 10 · 검증 보류 6 · 이식 제외 9 · 문서와 병합 17</p>
+<div id="items"></div><small>보관본 490b50f와 개발판 8a150f4 기준입니다. 부분 채택은 따로 검증할 후보입니다.</small></section>
+<section id="map"><div class="row"><h2>03　곡선 출구 이후 300미터</h2><select id="site" aria-label="검토 지점"></select></div>
+<p>방향 단서 일치 4건 · 중복 의심 2건 · 방향 보류 303건</p>
+<div class="graph"><svg id="shape" viewBox="0 0 440 260" aria-label="진행 방향별 도로선"></svg><div id="facts"></div></div>
+<small>위쪽이 북쪽입니다. 주황색은 추정 곡선, 흰 점은 출구, 붉은 점은 도로에 투영한 카메라 위치입니다. 도로선은 지도 자료를 사용했습니다.</small>
+<p class="note">모의시험은 곡선 출구에서 처음 단속 정보를 받았다고 가정합니다. 실제 진입 속도와 신호, 노면, 경사, 장비 가동 여부는 확인하지 않았습니다. 차량 제어와 연결되지 않습니다.</p></section></main>
+<script>
+const D=__DATA__, $=id=>document.getElementById(id), unique=x=>[...new Set(x)];
+for(const name of unique(D.torque.map(r=>r[0])))$('case').add(new Option(name,name));
+function scores(){
+ const a=D.torque.filter(r=>r[0]===$('case').value);
+ $('scores').innerHTML=a.map((r,i)=>'<tr><td>'+['둘 다 끔','학습만','변화율 보상만','둘 다 켬'][i]+'</td>'+[3,4].map(k=>'<td>'+Number(r[k]).toFixed(4)+'<i style="width:'+100*r[k]/Math.max(...a.map(x=>+x[k]))+'%"></i></td>').join('')+'</tr>').join('');
+ $('observation').textContent='둘 다 켰을 때 기준 대비 추종 오차 '+((a[3][3]/a[0][3]-1)*100).toFixed(1)+'% · 출력 총변동 '+(a[3][4]/a[0][4]).toFixed(2)+'배'
+}
+$('case').value='목표 잡음';$('case').onchange=scores;scores();
+for(const name of ['전체',...unique(D.personal.map(r=>r[1]))])$('filter').add(new Option(name,name));
+function items(){
+ $('items').textContent='';
+ for(const [id,k,note] of D.personal){
+  if($('filter').value!=='전체'&&$('filter').value!==k)continue;
+  const p=document.createElement('p'),b=document.createElement('b');b.textContent=k+'　'+id.slice(0,7)+'　';p.append(b,note);$('items').append(p)
+ }
+ $('items').scrollTop=0
+}
+$('filter').onchange=items;items();
+D.examples.sort((a,b)=>a.conflict-b.conflict||a.distance-b.distance);
+D.examples.forEach((e,i)=>$('site').add(new Option(e.region+' '+e.road+' · '+e.distance+' m',i)));
+function site(){
+ const e=D.examples[+$('site').value],pts=e.points.concat(e.bend);
+ const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y,k=Math.min(390/(w||1),210/(h||1));
+ const xy=p=>[220+(p[0]-x-w/2)*k,130-(p[1]-y-h/2)*k];
+ const line=(p,c)=>'<polyline fill="none" stroke-linejoin="round" stroke-width="6" stroke="'+c+'" points="'+p.map(xy).join(' ')+'"/>';
+ const dot=(p,c)=>'<circle r="7" cx="'+xy(p.at(-1))[0]+'" cy="'+xy(p.at(-1))[1]+'" fill="'+c+'" stroke="#fff" stroke-width="2"/>';
+ $('shape').innerHTML=line(e.points,'#85d9ce')+line(e.bend,'#ffb660')+dot(e.bend,'white')+dot(e.points,'#f65f60');
+ $('facts').textContent='';
+ for(const text of [e.region+' '+e.road+' · '+e.kind,e.place,'출구 이후 '+e.distance+' m · 추정 반지름 '+e.radius+' m','기재 속도 '+e.lim+' ㎞/h · 방향 단서 '+e.evidence+'개',e.conflict?'중복·방향 코드 충돌로 판단 보류':'가상 출구 속도 '+e.exit+' ㎞/h · '+e.result,'자료 기준일 '+e.date]){
+  const p=document.createElement('p');p.textContent=text;$('facts').append(p)
+ }
+}
+$('site').onchange=site;site()
+</script></html>
