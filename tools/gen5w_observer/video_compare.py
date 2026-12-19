@@ -18,9 +18,11 @@ MODELS = {"latest.onnx": "586696c9557db8523c1bf47d21e6dcb6bfd7a6076eab39e550dbaa
           "dense.onnx": "f6cfd6973172f3ef9642427dd7ccebc1af9d20859980d9ca4bbf64af8609b616"}
 
 
-def frames(path):
+def frames(path, limit=None):
   cmd = ["ffmpeg", "-v", "error", "-i", str(path), "-vf",
          "fps=20,crop=1280:640,scale=1024:512", "-pix_fmt", "yuv420p", "-f", "rawvideo", "-"]
+  if limit is not None:
+    cmd[-1:-1] = ['-frames:v', str(limit)]
   with subprocess.Popen(cmd, stdout=subprocess.PIPE) as proc:
     while True:
       buf = proc.stdout.read(1024*512*3//2)
