@@ -18,9 +18,12 @@ MODELS = {"latest.onnx": "586696c9557db8523c1bf47d21e6dcb6bfd7a6076eab39e550dbaa
           "dense.onnx": "f6cfd6973172f3ef9642427dd7ccebc1af9d20859980d9ca4bbf64af8609b616"}
 
 
-def frames(path, limit=None):
+def frames(path, limit=None, start=0, native=False):
   cmd = ["ffmpeg", "-v", "error", "-i", str(path), "-vf",
          "fps=20,crop=1280:640,scale=1024:512", "-pix_fmt", "yuv420p", "-f", "rawvideo", "-"]
+  if native:
+    cmd[cmd.index("-vf")+1] = "fps=20,crop=iw:iw/2,scale=1024:512"
+    cmd[5:5] = ["-ss", str(start)]
   if limit is not None:
     cmd[-1:-1] = ['-frames:v', str(limit)]
   with subprocess.Popen(cmd, stdout=subprocess.PIPE) as proc:

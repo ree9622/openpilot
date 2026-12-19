@@ -21,7 +21,7 @@ def decode(raw, old):
 class Bridge:
   def __init__(self, path, old):
     self.old = old
-    expected = "50c7fc8565ac69a4b9a0de122e961326820e78bf13659255a89d0ed04be030d5" if old else MODELS["latest.onnx"]
+    expected = "50c7fc8565ac69a4b9a0de122e961326820e78bf13659255a89d0ed04be030d5" if old else MODELS.get(path.name)
     if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
       raise ValueError("Unknown model layout")
     opts = ort.SessionOptions()
@@ -31,6 +31,7 @@ class Bridge:
     self.reset()
 
   def reset(self):
+    self.last = None
     self.state = {i.name: np.zeros(i.shape, np.uint8 if i.type == "tensor(uint8)" else np.float32)
                   for i in self.session.get_inputs()}
     self.state["traffic_convention"][0, 0] = 1
@@ -49,7 +50,8 @@ class Bridge:
       result = decode(raw, True)
       self.state["initial_state"] = raw[None, -512:].copy()
       return result
-    return decode(infer(self.session, self.state, image), False)
+    self.last = infer(self.session, self.state, image)
+    return decode(self.last, False)
 
 
 def compare(root, path, length):
