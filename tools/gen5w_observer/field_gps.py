@@ -122,7 +122,7 @@ def record(index, read, emit, seconds, poll=None, stopped=None):
     if poll:
       for turn in poll():
         emit(dict(turn=turn, elapsed_ms=int((now-start)*1000)))
-        counts[turn["maneuver"] if turn["maneuver"] in ("connected","factory") else "turns"] += 1
+        counts[turn["maneuver"] if turn["maneuver"] in ("connected","factory","gap","resumed") else "turns"] += 1
     if now >= next_tick:
       tick = time.monotonic()
       fix = read()

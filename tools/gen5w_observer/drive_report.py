@@ -79,6 +79,8 @@ def write_report(path, labels=None, demo=False):
     report = evaluate(rows, labels)
   from trip_health import summary, render
   report["health"] = summary(rows)
+  from trip_review import review
+  report["review"] = review(rows)
   report["demo"] = demo
   counts = report["counts"]
   def value(n):
@@ -105,6 +107,14 @@ def write_report(path, labels=None, demo=False):
                    ("inference_ms","모델 계산(밀리초)"),("drop_percent","누락률(퍼센트)")]:
     m = health["metrics"][k]
     lines.append("- "+title+" "+("최소 {low} · 평균 {mean} · 최대 {high}".format(**m) if m else "미수신"))
+  lines.append("연결 공백 {gaps}회 · 재수신 {resumed}회 · 종료 사유 {reason}".format(**report["review"]["link"]))
+  wheel = report["review"]["steering"]
+  nav = report["review"]["navigation"]
+  lines.extend(["","## 직선 구간 조향과 회전 안내","",
+                "10초 구간 검사 {checked}개 · 제외 {skipped}개".format(**wheel),
+                "차선 중심은 카메라 기준 추정치입니다. 회전 안내는 단속 정답이 아닙니다."])
+  for item in wheel["alerts"]+nav["events"]:
+    lines.append("- {start_s}초 · {title}".format(**item))
   if demo:
     lines.insert(0, "**가상 주행 예시 · 실차 기록 아님**")
   for ext, content in ((".report.html",render(rows,report)),(".report.json", json.dumps(report,ensure_ascii=False)),(".report.md","\n".join(lines)+"\n")):

@@ -31,6 +31,7 @@ class Link:
     self.done = False
     self.last_seen = 0
     self.next_offer = 0
+    self.gap = False
 
   def receive(self, packet, peer):
     try:
@@ -85,12 +86,18 @@ class Link:
     return convert(event)
 
   def poll(self):
+    if self.peer and not self.gap and time.monotonic()-self.last_seen>22:
+      self.gap = True
+      yield {"maneuver":"gap"}
     for _ in range(8):
       try:
         data, peer = self.sock.recvfrom(513)
       except BlockingIOError:
         break
       event = self.receive(data,peer)
+      if self.gap and time.monotonic()-self.last_seen<=22:
+        self.gap = False
+        yield {"maneuver":"resumed"}
       if event:
         yield event
         if event["maneuver"]=="connected":
@@ -130,6 +137,16 @@ def serve(root, sock, read_factory=source, one=False):
         counts = record(index,read_factory(),emit,900,link.poll,
                         lambda: link.stopped() or not (root/"enabled").exists() or f.tell()>4000000)
         counts["connected"] = 1
+        if link.done:
+          counts["end_reason"] = "sender"
+        elif link.stopped():
+          counts["end_reason"] = "timeout"
+        elif not (root/"enabled").exists():
+          counts["end_reason"] = "disabled"
+        elif f.tell()>4000000:
+          counts["end_reason"] = "size"
+        else:
+          counts["end_reason"] = "duration"
         emit({"summary":counts})
     finally:
       index.db.close()

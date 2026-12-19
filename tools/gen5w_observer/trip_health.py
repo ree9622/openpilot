@@ -31,6 +31,8 @@ def collect(name, obj):
     add("wheel_deg", obj.steeringAngleDeg)
     add("speed_kph", obj.vEgo, 3.6)
     out["driver_steering"] = bool(obj.steeringPressed)
+    if hasattr(obj,"leftBlinker") and hasattr(obj,"rightBlinker"):
+      out["blinker"] = bool(obj.leftBlinker or obj.rightBlinker)
   elif name == "liveParameters":
     out["learned_valid"] = bool(obj.valid)
     add("offset_deg", obj.angleOffsetDeg)
@@ -45,6 +47,11 @@ def collect(name, obj):
   elif name == "controlsState":
     add("applied_ratio", obj.steerRatio)
     add("lag_ms", obj.cumLagMs)
+    try:
+      state = obj.lateralControlState
+      out["active"] = bool(obj.active and getattr(state,state.which()).active)
+    except (AttributeError, ValueError):
+      pass
   elif name == "deviceState":
     for key, temps in (("cpu_c",obj.cpuTempC),("gpu_c",obj.gpuTempC)):
       valid = [x for x in temps if math.isfinite(x) and 0 < x < 160]
@@ -56,6 +63,8 @@ def collect(name, obj):
     if status in ("green","yellow","red","danger"):
       out["thermal"] = status
   elif name == "modelV2":
+    from trip_review import lane_measurement
+    out.update(lane_measurement(obj))
     if obj.modelExecutionTime > 0:
       add("inference_ms", obj.modelExecutionTime, 1000)
     if 0 <= obj.frameDropPerc <= 100:
@@ -98,7 +107,7 @@ def summary(rows):
   config = next((r["steering"] for r in rows if "steering" in r),{})
   samples = [r["health"] for r in rows if r.get("health")]
   result = {}
-  for field in ("wheel_deg","speed_kph","offset_deg","mean_offset_deg","learned_ratio",
+  for field in ("lane_cm","wheel_deg","speed_kph","offset_deg","mean_offset_deg","learned_ratio",
                 "applied_ratio","roll_deg","pitch_deg","yaw_deg","cpu_c","gpu_c","free_percent",
                 "free_gib","inference_ms","lag_ms","drop_percent","observer_ms"):
     result[field] = stats([s[field] for s in samples if type(s.get(field)) in (int,float) and math.isfinite(s[field])])
