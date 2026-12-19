@@ -29,6 +29,8 @@ const cal=['진행 중','완료','유효하지 않음'][h.calibration]||'미수�
 function card(name,v,s){let box=document.createElement('div');box.className='card';for(let [tag,text] of [['span',name],['strong',v],['small',s]]){let el=document.createElement(tag);el.textContent=text;box.append(el)}$('cards').append(box)}
 card('주행 기록',tm(last),h.samples+'개 장비 표본');card('카메라 보정',cal,'진행률 '+fmt(h.progress,'%'));card('최고 중앙 처리 장치 온도',fmt(m.cpu_c?.high,'℃'),'그래픽 '+fmt(m.gpu_c?.high,'℃'));card('모델 처리 시간',fmt(m.inference_ms?.mean,'㎳'),'95백분위 '+fmt(m.inference_ms?.p95,'㎳'));
 function item(id,k,v){const box=document.createElement('div');box.className='item';let label=document.createElement('span'),value=document.createElement('b');label.textContent=k;value.textContent=v;box.append(label,value);$(id).append(box)}
+item('steer','추종 지연 추정',r.delay.ms==null?'판단 보류':fmt(r.delay.ms,'㎳'));
+item('steer','유효한 25초 구간',r.delay.windows.length+'개');
 item('steer','작동 방식',h.methods.join(' · ')||'미수신');
 item('steer','저장 방식 번호',fmt(c.method_setting));
 for(const [k,v] of [['조향각 설정 보정',fmt(c.angle_adjust_deg,'°')],['기본 / 최대 조향비',fmt(c.base_ratio)+' / '+fmt(c.max_ratio)],['학습 조향비 사용',({0:'꺼짐',1:'켜짐'})[c.live_ratio_enabled]||'미수신'],['조향기 지연 설정',fmt(c.actuator_s,'초')],['학습 보정각 평균',fmt(m.offset_deg?.mean,'°')],['적용 조향비 평균',fmt(m.applied_ratio?.mean)],['카메라 상하 / 좌우 평균',fmt(m.pitch_deg?.mean,'°')+' / '+fmt(m.yaw_deg?.mean,'°')]])item('steer',k,v);

@@ -10,6 +10,8 @@ def generate(folder):
   file = folder/"example.jsonl"
   rows = []
   east = north = 0
+  def wave(z):
+    return .65*math.sin(z*2.2)+.25*math.sin(z*5.3)+.15*math.sin(z*7.1)
   for i in range(361):
     t = i/2
     heading = .12+.28*math.sin(t/19)+sum(a*(1+math.tanh((t-k)/2.8))/2 for k,a in
@@ -38,8 +40,10 @@ def generate(folder):
     row=dict(elapsed_ms=i*500,gps=gps,health=h)
     if gps["status"]!="no_fix":
       row["xy"]=[round(east),round(north)]
+    row["tracking"]=[[j*50,3,wave(j/20),wave(j/20-.35)] for j in range(max(0,i*10-9),i*10+1)] if t>=90 else []
     if not i:
       row["steering"]=dict(base_ratio=15.5,max_ratio=17.5,live_ratio_enabled=1,angle_adjust_deg=.1,actuator_s=.36)
+    h['method']=3
     if t in (40,145):
       rows.append(dict(elapsed_ms=i*500,turn=dict(maneuver="left" if t==40 else "right")))
     rows.append(row)
