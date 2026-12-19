@@ -24,5 +24,5 @@ if __name__ == "__main__":
     try:
       weights = load(path)
       print("weight groups:", len(weights))
-    except (AssertionError, KeyError, ValueError, struct.error) as error:
+    except (AssertionError, KeyError, ValueError, struct.error, zipfile.BadZipFile) as error:
       print("incompatible:", type(error).__name__, str(error))
