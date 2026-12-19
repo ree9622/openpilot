@@ -50,8 +50,11 @@ def pair(call, address, nav):
   # Reuse the device-local random key after a failed registration, never print it.
   # An old standalone receiver cannot produce health samples. Preserve its records.
   key=call(cd+"test -f direct.py; cat pair.key").strip()
-  if call(cd+"if test -f trip_review.py; then echo installed; fi").strip()!=b"installed":
-    print("기존 등록 폴더입니다. 개발판의 새 수신기를 적용하기 전에는 기존 측정 항목만 기록됩니다.")
+  if call(cd+"if grep -q ack_pulses direct.py; then echo installed; fi").strip()!=b"installed":
+    print("기존 등록 폴더를 보존합니다. 자동 재접속에는 개발판 1.7 수신기가 필요합니다.")
+    cd += 'test -f /data/openpilot/tools/gen5w_observer/direct.py; grep -q ack_pulses /data/openpilot/tools/gen5w_observer/direct.py; '
+    cd += 'test -e receiver.lock && kill -0 "$(cat receiver.lock)" 2>/dev/null || exit 17; '
+
   if not re.fullmatch(b"[0-9a-f]{64}",key):
     raise ValueError("invalid device state")
   call(cd+'touch enabled; if ! test -e receiver.lock || ! kill -0 "$(cat receiver.lock)" 2>/dev/null; then '

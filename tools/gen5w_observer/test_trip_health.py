@@ -15,10 +15,10 @@ class TripHealthTests(unittest.TestCase):
   def test_settings(self):
     with tempfile.TemporaryDirectory() as folder:
       root=Path(folder)
-      for key,val in zip(health.SETTINGS,("-8","36","1550","1750","1")):
+      for key,val in zip(health.SETTINGS,("3","-8","36","1550","1750","1")):
         (root/key).write_text(val)
       params=health.settings(root)
-      self.assertEqual(params,dict(angle_adjust_deg=-.8, actuator_s=.36, base_ratio=15.5,
+      self.assertEqual(params,dict(method_setting=3,angle_adjust_deg=-.8, actuator_s=.36, base_ratio=15.5,
                                   max_ratio=17.5, live_ratio_enabled=1))
       (root/"SteerRatioAdj").write_text("bad")
       self.assertNotIn("base_ratio",health.settings(root))

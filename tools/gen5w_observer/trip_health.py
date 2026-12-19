@@ -2,7 +2,8 @@
 import math
 from pathlib import Path
 
-SETTINGS = {"OpkrSteerAngleCorrection": ("angle_adjust_deg", .1),
+METHODS = ("비례·적분·미분", "증분형 역동역학", "선형 이차 조절", "토크", "혼합", "각도")
+SETTINGS = {"LateralControlMethod": ("method_setting", 1), "OpkrSteerAngleCorrection": ("angle_adjust_deg", .1),
             "SteerActuatorDelayAdj": ("actuator_s", .01),
             "SteerRatioAdj": ("base_ratio", .01), "SteerRatioMaxAdj": ("max_ratio", .01),
             "OpkrLiveSteerRatio": ("live_ratio_enabled", 1)}
@@ -47,6 +48,9 @@ def collect(name, obj):
   elif name == "controlsState":
     add("applied_ratio", obj.steerRatio)
     add("lag_ms", obj.cumLagMs)
+    method = getattr(obj, "lateralControlMethod", None)
+    if type(method) is int and 0 <= method < len(METHODS):
+      out["method"] = method
     try:
       state = obj.lateralControlState
       out["active"] = bool(obj.active and getattr(state,state.which()).active)
@@ -126,7 +130,8 @@ def summary(rows):
     flag("low_storage",s.get("free_percent",100)<=2)
     flag("over_frame",s.get("inference_ms",0)>50)
   cal = next((s for s in reversed(samples) if "cal_status" in s),{})
-  return dict(config=config, samples=len(samples), metrics=result, flags=flags,
+  methods = sorted({s.get("method") for s in samples if type(s.get("method")) is int and 0<=s["method"]<len(METHODS)})
+  return dict(methods=[METHODS[i] for i in methods],config=config, samples=len(samples), metrics=result, flags=flags,
               calibration=cal.get("cal_status"), progress=cal.get("cal_percent"))
 
 
