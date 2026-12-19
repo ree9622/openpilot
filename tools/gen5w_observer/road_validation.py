@@ -30,7 +30,7 @@ def check_point(lateral, accuracy, half_width=4.0):
           0 < accuracy <= 8 and abs(lateral) + accuracy <= half_width)
 
 
-def compare(rows, half_width=4.0):
+def filtered_rows(rows, half_width=4.0):
   after = []
   history = None
   reasons = Counter()
@@ -46,6 +46,11 @@ def compare(rows, half_width=4.0):
     after.append(dict(row, live=row["live"] and fresh_direction,
                       live_control_candidate=row["live_control_candidate"] and fresh_direction,
                       supplement=row["supplement"] and corridor))
+  return after, reasons
+
+
+def compare(rows, half_width=4.0):
+  after, reasons = filtered_rows(rows, half_width)
   return {"before":summarize(rows), "after":summarize(after), "filtered":dict(reasons)}
 
 
