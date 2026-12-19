@@ -44,7 +44,7 @@ public class Main extends Activity {
     panel.setOrientation(LinearLayout.VERTICAL);
     panel.setPadding(28,15,28,15);
     scroll.setBackgroundColor(BG);panel.setBackgroundColor(BG);scroll.addView(panel);
-    line(panel,"콤마 내비 연결    /    정차 진단   1.4",26);
+    line(panel,"콤마 내비 연결    /    정차 진단   1.7",26);
     line(panel,this instanceof Paired ?
       "연동 진단  ·  화면을 바꿔도 지정 시간까지 진행합니다.\n종료 버튼 또는 뒤로 가기로 중지하세요." :
       "등록 후 같은 무선망에서 아래 직접 연결을 누르세요.\n수동 연결만 화면을 벗어나면 종료됩니다.",17);
@@ -99,7 +99,9 @@ public class Main extends Activity {
   synchronized void stop(String text){
     ui.removeCallbacks(timeout);
     paired=false;
+    Thread previous=active;
     active=null;
+    if(previous!=null)previous.interrupt();
     if(reader!=null){reader.destroy();reader=null;}
     status.setText(text);
     button.setText("연결 확인 및 관측 시작");
@@ -133,10 +135,14 @@ public class Main extends Activity {
   }
 
   static String discover(DatagramSocket socket, Mac mac, String host) throws Exception {
+    return discover(socket,mac,host,"find ");
+  }
+
+  static String discover(DatagramSocket socket, Mac mac, String host, String prefix) throws Exception {
     byte[] nonce=new byte[16];
     new java.security.SecureRandom().nextBytes(nonce);
     String n=hex(nonce);
-    byte[] request=NavProbe.sign(mac,"find "+n);
+    byte[] request=NavProbe.sign(mac,prefix+n);
     socket.setBroadcast(true);
     socket.setSoTimeout(1300);
     for(int i=0;i<4;i++){
@@ -152,6 +158,81 @@ public class Main extends Activity {
       return hex(mac.doFinal(("session "+body).getBytes("US-ASCII")));
     }
     throw new IOException();
+  }
+
+  interface Feed {
+    boolean running();
+    String next() throws IOException;
+    void status(String text);
+  }
+
+  static void pulse(DatagramSocket sock,Mac mac) throws Exception {
+    byte[] packet=NavProbe.sign(mac,"ping "+System.currentTimeMillis());
+    sock.send(new DatagramPacket(packet,packet.length));
+    DatagramPacket reply=new DatagramPacket(new byte[33],33);
+    sock.receive(reply);
+    mac.update("ack ".getBytes("US-ASCII"));
+    if(reply.getLength()!=32 || !MessageDigest.isEqual(mac.doFinal(packet),
+          java.util.Arrays.copyOf(reply.getData(),32)))throw new IOException();
+  }
+
+  void maintain(String host,String key,Feed feed) throws Exception {
+    int retries=0, sessions=0;
+    while(feed.running()){
+      try(DatagramSocket socket=new DatagramSocket()){
+        Mac mac=Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(key.getBytes("US-ASCII"),"HmacSHA256"));
+        String sk=discover(socket,mac,host,"seek ");
+        if(!feed.running())return;
+        mac.init(new SecretKeySpec(sk.getBytes("US-ASCII"),"HmacSHA256"));
+        socket.setSoTimeout(1500);
+        try{
+          for(int i=0;feed.running();i++){
+            try{handshake(socket,mac);break;}
+            catch(SocketTimeoutException e){if(i>=2)throw e;}
+          }
+          if(!feed.running())return;
+          sessions++;
+          feed.status(sessions==1?"직접 연결 확인":"재접속 확인 · 새 기록 시작");
+          int misses=0,count=0;
+          long seq=1, second=0, nextPulse=System.nanoTime()+10000000000L;
+          while(feed.running()){
+            if(System.nanoTime()-nextPulse>=0){
+              nextPulse=System.nanoTime()+10000000000L;
+              try{
+                pulse(socket,mac);
+                if(misses>0)feed.status("수신 재개");
+                misses=0;retries=0;
+              }catch(IOException e){
+                if(++misses>=3)throw e;
+                feed.status("응답 대기 중");
+              }
+            }
+            String line=feed.next();
+            if(line==null){Thread.sleep(50);continue;}
+            long now=System.currentTimeMillis();
+            if(second!=now/1000){second=now/1000;count=0;}
+            if(misses>0 || count>=25)continue;
+            String data=NavProbe.sample(line,now);
+            if(data==null || !feed.running())continue;
+            byte[] b=NavProbe.sign(mac,"obs1 "+now+" "+(++seq)+" "+data);
+            socket.send(new DatagramPacket(b,b.length));count++;
+            feed.status("연결 중 · 안내 송신 "+(seq-1)+"건");
+          }
+        }finally{
+          try{
+            byte[] b=NavProbe.sign(mac,"end");
+            socket.send(new DatagramPacket(b,b.length));
+          }catch(IOException ignored){}
+        }
+      }catch(EOFException e){throw e;}
+       catch(IOException e){
+        if(!feed.running())return;
+        retries=Math.min(4,retries+1);
+        feed.status("자동 재접속 중 · 수신기 1.7과 무선망 확인");
+        for(int j=0;j<(10<<retries) && feed.running();j++)Thread.sleep(100);
+      }
+    }
   }
 
   void observe(String session){
@@ -179,6 +260,29 @@ public class Main extends Activity {
           !host.matches("(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.)[0-9.]+")||
           !host.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}"))throw new IOException();
       for(String part:host.split("\\."))if(Integer.parseInt(part)>255)throw new IOException();
+      if(saved){
+        synchronized(this){
+          if(active!=Thread.currentThread())return;
+          reader=child=new ProcessBuilder("/system/bin/logcat","-v","time","-b","main","-b","system",
+            "ClusterService:V","HMG-API:V","*:S").redirectErrorStream(true).start();
+        }
+        final Process logs=child;
+        final BufferedReader input=new BufferedReader(new InputStreamReader(child.getInputStream(),"UTF-8"));
+        maintain(host,key,new Feed(){
+          public boolean running(){return active==Thread.currentThread();}
+          public void status(String text){show(text,false);}
+          public String next() throws IOException {
+            if(input.ready()){
+              String s=input.readLine();
+              if(s==null)throw new EOFException();
+              return s;
+            }
+            try{logs.exitValue();throw new EOFException();}
+            catch(IllegalThreadStateException alive){return null;}
+          }
+        });
+        return;
+      }
       Mac mac=Mac.getInstance("HmacSHA256");
       mac.init(new SecretKeySpec(key.getBytes("US-ASCII"),"HmacSHA256"));
       sock=new DatagramSocket();

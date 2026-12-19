@@ -39,9 +39,10 @@ class Link:
     except ValueError:
       return
     now = time.monotonic()
-    if not self.peer and len(packet) == 69 and packet.startswith(b"find "):
+    if not self.peer and len(packet) == 69 and packet.startswith((b"find ",b"seek ")):
       if now < self.next_offer or not hmac.compare_digest(tag(self.master,packet[:-32]),packet[-32:]):
         return
+      self.ack_pulses = packet.startswith(b'seek ')
       self.next_offer = now + .25
       nonce = packet[5:37]
       body = b"offer " + nonce + b" " + secrets.token_hex(16).encode()
@@ -68,6 +69,8 @@ class Link:
       return
     if len(packet)==50 and packet.startswith(b"ping ") and packet[5:18].isdigit() and abs(int(packet[5:18])-stamp)<3000 and hmac.compare_digest(packet[18:],tag(self.key,packet[:18])):
       self.last_seen = now
+      if self.ack_pulses:
+        acknowledge(self.sock,peer,self.key,packet)
       return
     event = self.receiver.parse(packet,stamp)
     if not event and self.receiver.last == 1:

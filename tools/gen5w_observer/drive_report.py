@@ -99,6 +99,7 @@ def write_report(path, labels=None, demo=False):
                  status[row["status"]],"있음" if row["factory_hint"] else "-"))
   health = report["health"]
   lines.extend(["", "## 조향과 장비 상태", "",
+                "작동 조향 방식 "+(" · ".join(health["methods"]) or "미수신"),
                 "장비 표본 {}개".format(health["samples"]),
                 "카메라 보정 "+{0:"진행 중",1:"완료",2:"유효하지 않음"}.get(health["calibration"],"미수신")])
   for k, title in [("wheel_deg","조향각(도)"),("mean_offset_deg","평균 보정각(도)"),
