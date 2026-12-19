@@ -44,6 +44,9 @@ def generate(folder):
     row["tracking"]=[[j*50,3,wave(j/20),wave(j/20-.35)] for j in range(max(0,i*10-9),i*10+1)] if t>=90 else []
     if not i:
       row["steering"]=dict(base_ratio=15.5,max_ratio=17.5,live_ratio_enabled=1,angle_adjust_deg=.1,actuator_s=.36)
+    h.update(assist_enabled=not 96<=t<102, set_kph=60 if t<42 else 50)
+    if t==96:
+      h["hint"]="buttonCancel"
     h.update(method=3,accel=round(accel,3),brake=False,gas=False)
     if t in (40,145):
       rows.append(dict(elapsed_ms=i*500,turn=dict(maneuver="left" if t==40 else "right")))
