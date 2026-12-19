@@ -47,3 +47,5 @@
 [도로 진단](ROUTES.md) · [가상 주행 전후 비교](VALIDATION.md) · [빌드 검사](BUILD.md) · [인식 모델 비교](MODELS.md)
 
 [선행차·도로·곡선 재생과 모델 경량화 실험](PERCEPTION.md)
+
+[공개 주행 영상 비교·기기용 변환·미탐과 차로 변경 위험 검사](ROAD_VIDEO.md)
