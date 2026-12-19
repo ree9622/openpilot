@@ -17,11 +17,14 @@
 <p class="sub">경로나 그래프를 눌러 같은 시점을 확인하세요. 빈 구간은 측정값이 없습니다.</p></section></div>
 <nav><b id="clock"></b><input id="time" type="range" aria-label="기록 시점" min="0" value="0"><span id="total"></span></nav>
 <section style="margin-bottom:14px"><div class="row"><h2>다시 볼 구간</h2><span id="counts" class="sub"></span></div><p id="review" class="sub"></p><div id="events"></div><p class="sub">단속 판정 단위는 5초입니다. 정답이 없는 구간은 오탐·미탐으로 집계하지 않습니다.</p></section>
-<div class="detail"><section><h2>조향 설정과 보정</h2><div id="steer"></div></section><section><h2>온도와 처리 성능</h2><div id="device"></div></section></div>
+<section style="margin-bottom:14px"><h2>주행 보조 해제와 설정 속도</h2><p id="pairs"></p><div id="changes"></div>
+<p class="sub">설정 속도는 크루즈 목표값입니다. 페달과 경고는 같은 시점에 관측한 신호이며 변경 원인은 미확인입니다. 비교 가능한 표본 쌍이 없으면 판정할 수 없습니다.</p>
+<p class="sub">이 진단 기록은 콤마에 저장되고 보고서를 가져올 때 노트북에 복사됩니다. 진단 도구는 기록을 외부 서버로 자동 전송하지 않습니다.</p></section>
+<div class="detail"><section><h2>조향 설정과 보정</h2><div id="steer"></div><p class="sub">조향비는 핸들 회전각과 바퀴 조향각의 비율입니다. 학습 보정각은 직진 기준의 추정값입니다. 이 값만으로 설정을 바꾸지 마세요.</p></section><section><h2>온도와 처리 성능</h2><div id="device"></div></section></div>
 <footer>조향각은 차량 설정이 적용된 값입니다. 진단은 설정을 바꾸지 않습니다. 상대 경로에도 이동 패턴이 남으므로 파일 공유에 유의하세요.</footer></main>
 <script>
 const data=__DATA__,r=data.report,h=r.health,P=data.points,m=h.metrics,c=h.config,$=id=>document.getElementById(id);
-const dict={accel:['차량 종가속도',' m/s²'],lane_cm:['차선 중앙 대비 카메라 위치','㎝'],wheel_deg:['조향각','°'],offset_deg:['학습 보정각','°'],mean_offset_deg:['평균 보정각','°'],applied_ratio:['적용 조향비',''],learned_ratio:['학습 조향비',''],speed_kph:['차량 속도','㎞/h'],cpu_c:['중앙 처리 장치','℃'],gpu_c:['그래픽 처리 장치','℃'],inference_ms:['모델 처리 시간','㎳'],lag_ms:['주기 편차 (음수는 여유)','㎳'],drop_percent:['프레임 누락률','%'],free_percent:['남은 저장공간','%'],free_gib:['남은 용량','GiB'],observer_ms:['진단 처리 시간','㎳'],pitch_deg:['카메라 상하각','°'],yaw_deg:['카메라 좌우각','°'],roll_deg:['카메라 기울기','°']};
+const dict={set_kph:['크루즈 설정 속도',' ㎞/h'],accel:['차량 종가속도',' m/s²'],lane_cm:['차선 중앙 대비 카메라 위치','㎝'],wheel_deg:['조향각','°'],offset_deg:['학습 보정각','°'],mean_offset_deg:['평균 보정각','°'],applied_ratio:['적용 조향비',''],learned_ratio:['학습 조향비',''],speed_kph:['차량 속도','㎞/h'],cpu_c:['중앙 처리 장치','℃'],gpu_c:['그래픽 처리 장치','℃'],inference_ms:['모델 처리 시간','㎳'],lag_ms:['주기 편차 (음수는 여유)','㎳'],drop_percent:['프레임 누락률','%'],free_percent:['남은 저장공간','%'],free_gib:['남은 용량','GiB'],observer_ms:['진단 처리 시간','㎳'],pitch_deg:['카메라 상하각','°'],yaw_deg:['카메라 좌우각','°'],roll_deg:['카메라 기울기','°']};
 const flags={ratio_range:'조향비 설정 범위 확인',delay_negative:'음수 지연 설정',offset_range:'학습 보정각 범위 이탈',cal_invalid:'카메라 보정 유효하지 않음',learned_invalid:'학습값 유효하지 않음',thermal_warning:'장비 온도 경고',low_storage:'남은 공간 2% 이하',over_frame:'모델 계산 50밀리초 초과'};
 const fmt=(x,u='')=>Number.isFinite(x)?Number(x.toFixed(2))+u:'미수신',tm=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const last=P.length?P[P.length-1].t:0, total=Math.max(last,1);
@@ -72,6 +75,15 @@ function nearest(fn){let best=Infinity,j=i;P.forEach((p,k)=>{let dist=fn(p);if(d
 for(const id of ['map','plot'])$(id).onclick=ev=>{const pos=new DOMPoint(ev.clientX,ev.clientY).matrixTransform($(id).getScreenCTM().inverse());nearest(p=>id==='plot'?Math.abs(X(p)-pos.x):p.xy?Math.hypot(p.x-pos.x,p.y-pos.y):Infinity)};
 $('metric').onchange=()=>{graph();show(i)};$('time').max=Math.max(0,P.length-1);$('time').oninput=ev=>show(ev.target.value);$('total').textContent=tm(last);
 $('counts').textContent='오탐 '+(r.false_positives??'미검증')+'　미탐 '+(r.false_negatives??'미검증')+'　보류 '+(r.counts.held||0);
+const changes=r.transitions||{assist_pairs:0,speed_pairs:0,failures:0,items:[]};
+$('pairs').textContent='비교 가능 표본 쌍 · 보조 '+changes.assist_pairs+' · 설정 속도 '+changes.speed_pairs+' · 읽기 오류 표본 '+changes.failures+' · 변화 '+changes.items.length+'건';
+for(const e of changes.items){
+ const b=document.createElement('button');
+ b.style.cssText='display:block;max-width:100%;text-align:left;padding:10px;margin:6px 0;background:#e6f3f3;color:#193644;border:0;border-radius:8px;font:inherit;cursor:pointer';
+ b.textContent=tm(e.t)+'　'+e.title+' · '+e.detail;
+ b.onclick=()=>{$('metric').value=e.metric;graph();nearest(p=>Math.abs(p.t-e.t));$('plot').scrollIntoView({block:'center'})};
+ $('changes').append(b)
+}
 const q=r.priority;
 $('overview').textContent='조향 검사 '+q.steering_windows+'구간 · 종가속도 '+q.acceleration_samples+'개 · 강한 감속 후보 '+q.braking.length+'건 · 전체 검토 '+q.items.length+'건';
 $('missing').textContent=q.gaps.join(' · ');

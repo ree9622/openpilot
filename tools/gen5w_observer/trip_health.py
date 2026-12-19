@@ -15,8 +15,9 @@ def settings(folder=Path("/data/params/d")):
   values = {}
   for key, (field, scale) in SETTINGS.items():
     try:
-      raw = (folder/key).read_bytes()
-      if len(raw) <= 12:
+      with (folder/key).open("rb") as stream:
+        raw = stream.read(13)
+      if len(raw) <= 12 and raw.strip().lstrip(b"-").isdigit():
         values[field] = round(int(raw)*scale, 4)
     except (OSError, ValueError):
       pass
@@ -31,6 +32,9 @@ def collect(name, obj):
   if name == "carState":
     add("wheel_deg", obj.steeringAngleDeg)
     add("speed_kph", obj.vEgo, 3.6)
+    cruise = getattr(obj, "cruiseState", None)
+    if getattr(cruise, "enabled", False) and 1 <= getattr(cruise, "speed", 0)*3.6 <= 200:
+      add("set_kph", cruise.speed, 3.6)
     out["driver_steering"] = bool(obj.steeringPressed)
     add("accel",getattr(obj,"aEgo",None))
     if hasattr(obj,"brakePressed") and hasattr(obj,"gasPressed"):
@@ -49,6 +53,12 @@ def collect(name, obj):
     for key, value in zip(("roll_deg","pitch_deg","yaw_deg"),obj.rpyCalib):
       add(key, value, 180/math.pi)
   elif name == "controlsState":
+    from trip_events import HINTS
+    if hasattr(obj, "enabled"):
+      out["assist_enabled"] = bool(obj.enabled)
+    hint = str(getattr(obj,"alertType","")).partition("/")[0]
+    if hint in HINTS:
+      out["hint"] = hint
     add("applied_ratio", obj.steerRatio)
     add("lag_ms", obj.cumLagMs)
     method = getattr(obj, "lateralControlMethod", None)
@@ -82,15 +92,17 @@ def collect(name, obj):
 class Monitor:
   def __init__(self, messaging, clock):
     self.sockets = {}
+    self.failed = 0
     self.messaging, self.clock = messaging, clock
     for channel in CHANNELS:
       try:
         self.sockets[channel] = messaging.sub_sock(channel, conflate=True)
       except Exception:
-        continue
+        self.failed += 1
 
   def read(self):
     data = {}
+    failures = self.failed
     for name, sock in self.sockets.items():
       try:
         event = self.messaging.recv_one_or_none(sock)
@@ -100,7 +112,9 @@ class Monitor:
           continue
         data.update(collect(name,getattr(event,name)))
       except Exception:
-        continue
+        failures += 1
+    if failures:
+      data["read_failures"] = failures
     return data
 
 
@@ -114,7 +128,7 @@ def summary(rows):
   config = next((r["steering"] for r in rows if "steering" in r),{})
   samples = [r["health"] for r in rows if r.get("health")]
   result = {}
-  for field in ("accel","lane_cm","wheel_deg","speed_kph","offset_deg","mean_offset_deg","learned_ratio",
+  for field in ("accel","lane_cm","wheel_deg","speed_kph","set_kph","offset_deg","mean_offset_deg","learned_ratio",
                 "applied_ratio","roll_deg","pitch_deg","yaw_deg","cpu_c","gpu_c","free_percent",
                 "free_gib","inference_ms","lag_ms","drop_percent","observer_ms"):
     result[field] = stats([s[field] for s in samples if type(s.get(field)) in (int,float) and math.isfinite(s[field])])

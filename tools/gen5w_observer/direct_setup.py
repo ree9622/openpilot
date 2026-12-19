@@ -50,6 +50,8 @@ def pair(call, address, nav):
   # Reuse the device-local random key after a failed registration, never print it.
   # An old standalone receiver cannot produce health samples. Preserve its records.
   key=call(cd+"test -f direct.py; cat pair.key").strip()
+  if call(cd+"if test -f trip_events.py; then echo events; fi").strip()!=b"events":
+    print("기존 수신기 보존 · 보조 해제와 설정 속도 표본은 진단 수신기 2.1부터 지원합니다.")
   if call(cd+"if grep -q ack_pulses direct.py; then echo installed; fi").strip()!=b"installed":
     print("기존 등록 폴더를 보존합니다. 자동 재접속에는 개발판 1.7 수신기가 필요합니다.")
     cd += 'test -f /data/openpilot/tools/gen5w_observer/direct.py; grep -q ack_pulses /data/openpilot/tools/gen5w_observer/direct.py; '
@@ -92,6 +94,24 @@ def sync(call, base):
   print("기기 색인 갱신 완료. 다음 관측부터 적용", change)
 
 
+def completed_data(read):
+  import time
+  for pause in (0, .2, .5):
+    if pause:
+      time.sleep(pause)
+    try:
+      data = read()
+      if len(data)>4100000:
+        return None
+      if data and data.strip():
+        last = json.loads(data.splitlines()[-1])
+        if isinstance(last,dict) and isinstance(last.get("summary"),dict):
+          return data
+    except (PermissionError, json.JSONDecodeError, UnicodeDecodeError):
+      continue
+  return None
+
+
 def retrieve(call, dest):
   out=dest/"reports"
   out.mkdir(exist_ok=True)
@@ -100,8 +120,9 @@ def retrieve(call, dest):
   for name in names:
     if not re.fullmatch(r"trip-[0-9a-f]{16}\.jsonl",name) or (out/name).exists():
       continue
-    data=call("cat "+ROOT+"/records/"+name)
-    if not data or len(data)>4100000 or "summary" not in json.loads(data.splitlines()[-1]):
+    data=completed_data(lambda:call("cat "+ROOT+"/records/"+name))
+    if not data:
+      print("기록 중이거나 읽기 미완료 · 다음에 재확인",name)
       continue
     with (out/name).open("xb") as f:
       f.write(data)

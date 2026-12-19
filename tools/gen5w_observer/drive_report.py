@@ -85,6 +85,8 @@ def write_report(path, labels=None, demo=False):
   report["delay"] = analyze(rows)
   from trip_priority import classify
   report["priority"] = classify(rows,report)
+  from trip_events import transitions
+  report["transitions"] = transitions(rows)
   report["demo"] = demo
   counts = report["counts"]
   def value(n):
@@ -128,6 +130,10 @@ def write_report(path, labels=None, demo=False):
         "검토 순서는 위험 등급이 아닙니다. 같은 시간에 관측한 정보로 감속 원인을 단정하지 않습니다."]
   head.extend("- "+reason for reason in priority["gaps"])
   head.extend("- {priority}순위 · {start_s}초 · {title} · {detail}".format(**e) for e in priority["items"])
+  changes = report["transitions"]
+  head.extend(["","## 해제와 설정 속도", "비교 가능 표본 쌍 · 보조 {assist_pairs} · 설정 속도 {speed_pairs} · 읽기 오류 표본 {failures}".format(**changes),
+               "같은 시점의 신호만 표시하며 원인은 미확인입니다."])
+  head.extend("- {t}초 · {title} · {detail}".format(**e) for e in changes["items"])
   lines=head+[""]+lines
   if demo:
     lines.insert(0, "**가상 주행 예시 · 실차 기록 아님**")

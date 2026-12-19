@@ -17,7 +17,7 @@ import zipfile
 
 from observe import local_ip, pairing
 
-FILES = ("field_gps.py", "observe.py", "turn_feed.py", "bridge_receiver.py", "trip_priority.py", "delay_review.py", "trip_review.py", "trip_health.py", "trip_view.html", "field.db")
+FILES = ("field_gps.py", "observe.py", "turn_feed.py", "bridge_receiver.py", "trip_events.py", "trip_priority.py", "delay_review.py", "trip_review.py", "trip_health.py", "trip_view.html", "field.db")
 BASE = Path(__file__).resolve().parent
 ENV = ("export PATH=/system/comma/usr/bin:$PATH; "
        "export PYTHONPATH=/data/openpilot:/data/openpilot/pyextra; "

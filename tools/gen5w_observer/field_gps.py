@@ -149,8 +149,8 @@ def record(index, read, emit, seconds, poll=None, stopped=None):
         north = (fix[0]-origin[0])*111195
         extra["xy"] = [round(east),round(north)]
       if monitor:
-        from trip_health import settings
         if first:
+          from trip_health import settings
           extra["steering"] = settings()
           first = False
         health = monitor.read()
