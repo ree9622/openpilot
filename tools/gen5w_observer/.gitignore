@@ -4,3 +4,5 @@ nav-pair.txt
 OBSERVE*.txt
 __pycache__/
 *.log
+road.csv
+ROAD-*.txt

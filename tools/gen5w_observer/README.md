@@ -39,3 +39,9 @@
 [개인판 46건 분류](CUSTOM.md) · [가상 주행 47건](REPLAY.md) · [네이버 지도 연동 비교](COMPARISON.md)
 
 [안정성·처리 부하 진단](HEALTH.md) · [가상 도로 1,664건](ROAD_MATRIX.md) · [순정 도로 식별자와 경로](ROUTES.md)
+
+별도 도로 진단은 [120초 도로 진단](ROUTES.md#120초-도로-진단)을 참조한다. 도로 식별자가 포함된 매체 기록은 비공개로 보관한다.
+
+## 개발 자료
+
+[도로 진단](ROUTES.md) · [가상 주행 전후 비교](VALIDATION.md) · [빌드 검사](BUILD.md) · [인식 모델 비교](MODELS.md)

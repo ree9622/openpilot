@@ -552,19 +552,8 @@ def main():
       handle_long_poll(ws)
     except (KeyboardInterrupt, SystemExit):
       break
-    except (ConnectionError, TimeoutError, WebSocketException):
+    except (ConnectionError, TimeoutError, WebSocketException, socket.timeout):
       conn_retries += 1
-      # params.delete("PrimeRedirected")
-      # params.delete("LastAthenaPingTime")
-    except socket.timeout:
-      # try:
-      #   r = requests.get("http://opkr.o-r.kr:3000/v1/me", allow_redirects=False,
-      #                    headers={"User-Agent": f"openpilot-{version}"}, timeout=15.0)
-      #   if r.status_code == 302 and r.headers['Location'].startswith("http://u.web2go.com"):
-      #     params.put_bool("PrimeRedirected", True)
-      # except Exception:
-      #   cloudlog.exception("athenad.socket_timeout.exception")
-      # params.delete("LastAthenaPingTime")
     except Exception:
       cloudlog.exception("athenad.main.exception")
 
