@@ -55,7 +55,7 @@ public final class Main extends Activity {
   void refresh(){
     long now=SystemClock.elapsedRealtime(),left=MapListener.until-now;
     link.setText((MapListener.connected?"알림 접근 연결됨":"알림 접근 대기 중")+(left>0?"   ·   관찰 중 "+((left+59999)/60000)+"분 남음":"   ·   관찰 꺼짐"));
-    counts.setText("지도 알림 "+MapListener.received+"건    길 안내 "+MapListener.nav+"건\n회전 문구 "+MapListener.turns+"건    단속 문구 "+MapListener.cameras+"건");
+    counts.setText("지도 알림 "+MapListener.received+"건    길 안내 "+MapListener.nav+"건\n회전 문구 "+MapListener.turns+"건    단속 문구 "+MapListener.cameras+"건\n거리 표시 "+MapListener.displays+"건    값 변경 "+MapListener.changes+"회");
     result.setText(MapListener.last.isEmpty()?"새 안내를 기다립니다":("마지막 표본  ·  "+Math.max(0,(now-MapListener.latest)/1000)+"초 전\n"+MapListener.last));
     start.setText(left>0?"관찰 중지":"30분 관찰 시작");
   }
