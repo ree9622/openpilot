@@ -16,6 +16,8 @@ class RoadTests(unittest.TestCase):
 
   def test_replay(self):
     result = experiment()
+    self.assertEqual(result['advisory']['live']['fp'], 336)
+    self.assertEqual(result['advisory']['live']['fn'], 128)
     for key, row in result["before"].items():
       self.assertEqual(row["fp"], 896)
       self.assertLess(result["after"][key]["fp"], 896)
