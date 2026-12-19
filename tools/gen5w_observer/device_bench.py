@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parent
 CASES = {"original": "ort latest.onnx input.raw result.bin 2",
          "optimized": "ort fp.onnx input.raw result.bin 2",
          "compact": "ort fp.onnx input.raw result.bin 3 compact",
+         "linear8": "ort linear8.onnx input.raw result.bin 3 compact",
+         "point8": "ort point8.onnx input.raw result.bin 3 compact",
          "paired": "paired input.raw result.bin",
          "split_cpu": "hybrid cpu input.raw result.bin",
          "split_gpu": "hybrid cl input.raw result.bin"}
@@ -27,7 +29,7 @@ CASES = {"original": "ort latest.onnx input.raw result.bin 2",
 def verify_files(root):
   manifest = json.loads((root/"manifest.json").read_text())
   required = {"input.raw","latest.ref","latest.onnx","fp.onnx","policy.onnx","vision.mnn",
-              "paired","c2.onnx","ort","hybrid","libMNN.so","libMNN_CL.so","libonnxruntime.so","libc++_shared.so"}
+              "linear8.onnx","point8.onnx","paired","c2.onnx","ort","hybrid","libMNN.so","libMNN_CL.so","libonnxruntime.so","libc++_shared.so"}
   if set(manifest) != required:
     raise ValueError("Unexpected file set")
   for name, digest in manifest.items():
