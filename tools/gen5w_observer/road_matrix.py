@@ -86,7 +86,10 @@ def replay_trip(route, trial):
     live_alert = bool(packet.get("bumpDistance")) if kind == 22 else bool(packet.get("cameraDistance"))
     _, camera_distance, bump_distance = saved.nearby(grid, lat, lon, heading, route.reported_accuracy, 15)
     # Ground truth is set by the route and phase, independently of reader output.
-    yield dict(route=route.name, trip=trial, elapsed=now, source=source, kind=kind,
+    east, north = saved.displacement(lat, lon, target_lat, target_lon)
+    yield dict(fix_heading=heading, fix_accuracy=route.reported_accuracy,
+               point_lateral=east * math.cos(angle) - north * math.sin(angle),
+               last_guidance=session.guidance_at, route=route.name, trip=trial, elapsed=now, source=source, kind=kind,
                expected=expected, control_expected=expected and route.control_address_allowed,
                live=live_alert, supplement=bool(bump_distance if kind == 22 else camera_distance),
                live_control_candidate=live_alert and bool(packet.get("speedControlAllowed")))
