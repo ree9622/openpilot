@@ -1,0 +1,45 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>곡선 진입 모의시험</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff4f5;color:#183440;font:16px/1.6 "Malgun Gothic",sans-serif}main{max-width:1000px;margin:auto;padding:24px}h1{letter-spacing:-.05em;margin:8px 0}strong{color:#077565}small{display:block;color:#536775}section{background:white;border-radius:18px;margin:16px 0;padding:20px}form,article{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}select{display:block;width:100%;border:1px solid #a4bbc0;border-radius:8px;font:inherit;background:white;padding:8px;color:inherit}b{font-size:22px}svg,input{width:100%}input{accent-color:#008775}#state{background:#e5f7f0;border-radius:6px;padding:4px 10px}#state.warn{background:#ffe7d8;color:#a13c09}p{margin:8px 0}#plot{margin-top:14px}output{font-weight:bold} @media(max-width:650px){main,section{padding:12px}form,article{grid-template-columns:1fr 1fr}b{font-size:18px}body{font-size:14px}}
+</style>
+<main><strong>콤마 2　 /　가상 실험 1.8</strong>
+<h1>곡선 진입 전 감속</h1>
+<small>가상 평지에서 계산한 36개 조건입니다. 실제 제동 성능이나 운전 기준으로 사용할 수 없습니다.</small>
+<section><form>
+<label>도로 가정<select id="road"><option>국도</option><option>고속도로</option></select></label>
+<label>곡선 반지름<select id="radius"></select></label>
+<label>처음 발견한 거리<select id="dist"><option value="400">400 m</option><option value="200">200 m</option><option value="100">100 m</option></select></label>
+<label>반응 지연<select id="lag"><option value="1">1초</option><option value="2">2초</option></select></label>
+</form></section>
+<section><p><b id="state"></b></p><p id="case"></p><article id="stats"></article>
+<svg id="plot" viewBox="0 0 840 320" role="img" aria-label="남은 거리별 속도 곡선과 목표 속도"></svg>
+<input id="time" type="range" min="0" max="200" value="100" aria-label="경과 시간">
+<output id="point"></output></section>
+<small>국도와 고속도로는 서로 다른 가상 반지름과 시작 속도를 구분하는 이름입니다. 횡가속도 1.6 m/s²를 가정해 목표 속도를 계산하고 최대 감속 크기는 1.5 m/s²로 고정했습니다. 실선은 모의 속도, 주황 점선은 목표 속도입니다. 목표 속도에 도달한 뒤 30미터를 더 남기는 조건을 가정했습니다. 거리가 부족해도 감속 크기를 임의로 높이지 않습니다. 경사·노면·제동기 성능·위치 오차는 반영하지 않았습니다.</small></main>
+<script>
+const runs=__DATA__, $=id=>document.getElementById(id);
+let s;const x=d=>56+752*(1-d/s.available), y=v=>270-(v-20)*2.4;
+function show(){
+ const [t,d,v,a]=s.points[+$('time').value];
+ $('marker').setAttribute('cx',x(d));$('marker').setAttribute('cy',y(v));
+ $('point').textContent=t.toFixed(1)+'초　남은 거리 '+d.toFixed(1)+' m　속도 '+v.toFixed(1)+' ㎞/h　가속도 '+a.toFixed(2)+' m/s²'
+}
+function draw(){
+ const road=$('road').value;
+ if($('radius').dataset.road!==road){
+   $('radius').innerHTML=(road==='국도'?[80,140,220]:[220,320,450]).map(x=>'<option value="'+x+'">'+x+' m</option>').join('');
+   $('radius').dataset.road=road;
+ }
+ s=runs.find(r=>r.road===road&&r.radius==+$('radius').value&&r.available==+$('dist').value&&r.lag==+$('lag').value);
+ $('case').textContent='시작 '+s.start+' ㎞/h　가상 목표 '+s.target.toFixed(1)+' ㎞/h　진입 시 횡가속도 '+s.lateral.toFixed(2)+' m/s²';
+ $('state').textContent=s.state;$('state').className=s.state==='여유 확보'?'':'warn';
+ $('stats').innerHTML=[['가정한 필요 거리',s.required+' m'],['감속 시작 시 잔여 거리',s.begin+' m'],['목표 도달 시 잔여 거리',s.reached<0?'미도달':s.reached+' m'],['곡선 진입 속도',s.at.toFixed(1)+' ㎞/h']].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('');
+ let g='';
+ for(let v=20;v<=120;v+=20)g+='<path stroke="#d4e0e4" d="M56 '+y(v)+'h752"/><text x="12" y="'+(y(v)+6)+'">'+v+'</text>';
+ for(let i=0;i<=4;i++){let d=s.available*i/4;g+='<text text-anchor="middle" x="'+x(d)+'" y="307">'+d+' m</text>'}
+ $('plot').innerHTML=g+'<path stroke="#cc6415" stroke-width="2" stroke-dasharray="7 5" d="M56 '+y(s.target)+'h752"/><polyline fill="none" stroke="#008775" stroke-width="5" points="'+s.points.map(p=>x(p[1])+','+y(p[2])).join(' ')+'"/><circle id="marker" r="9" fill="#122f46" stroke="white" stroke-width="3"/>';show()
+}
+document.querySelectorAll('select').forEach(e=>e.onchange=draw);$('time').oninput=show;draw()
+</script></html>

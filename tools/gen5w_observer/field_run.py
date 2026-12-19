@@ -17,7 +17,7 @@ import zipfile
 
 from observe import local_ip, pairing
 
-FILES = ("field_gps.py", "observe.py", "turn_feed.py", "bridge_receiver.py", "trip_review.py", "trip_health.py", "trip_view.html", "field.db")
+FILES = ("field_gps.py", "observe.py", "turn_feed.py", "bridge_receiver.py", "delay_review.py", "trip_review.py", "trip_health.py", "trip_view.html", "field.db")
 BASE = Path(__file__).resolve().parent
 ENV = ("export PATH=/system/comma/usr/bin:$PATH; "
        "export PYTHONPATH=/data/openpilot:/data/openpilot/pyextra; "
@@ -67,7 +67,7 @@ def launch_nav(host, tag, once, seconds, register=False):
   def shell(command, data=None):
     return subprocess.run([adb, "-s", host+":5555", "shell", "-T", command],
                           input=data, stdout=subprocess.PIPE, check=True, timeout=15).stdout
-  if not re.search(rb"versionCode=5\b" if register else rb"versionCode=[45]\b", shell("dumpsys package io.c2nav.observer")):
+  if not re.search(rb"versionCode=6\b" if register else rb"versionCode=[456]\b", shell("dumpsys package io.c2nav.observer")):
     raise ValueError("missing compatible bridge")
   folder = "/sdcard/Android/data/io.c2nav.observer/files"
   target = folder+"/once-"+tag+".txt"

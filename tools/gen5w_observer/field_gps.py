@@ -105,6 +105,11 @@ def source():
     if msg is None:
       return "no_message"
     return sample(msg, int(sec_since_boot()*1e9), int(time.time()*1000))
+  try:
+    from delay_review import Capture
+    read.capture = Capture(messaging,sec_since_boot)
+  except Exception:
+    read.capture = None
   read.monitor = monitor
   return read
 
@@ -114,6 +119,8 @@ def record(index, read, emit, seconds, poll=None, stopped=None):
   start = time.monotonic()
   next_tick = start
   monitor = getattr(read,"monitor",None)
+  capture = getattr(read,'capture',None)
+  tracking = []
   origin = None
   next_disk = start
   first = True
@@ -123,11 +130,17 @@ def record(index, read, emit, seconds, poll=None, stopped=None):
       for turn in poll():
         emit(dict(turn=turn, elapsed_ms=int((now-start)*1000)))
         counts[turn["maneuver"] if turn["maneuver"] in ("connected","factory","gap","resumed") else "turns"] += 1
+    if capture:
+      point=capture.sample()
+      if point is not None or not tracking or tracking[-1] is not None:
+        tracking.append(point)
     if now >= next_tick:
       tick = time.monotonic()
       fix = read()
       result = index.lookup(fix)
       extra = {}
+      if tracking:
+        extra['tracking'],tracking=tracking,[]
       if not isinstance(fix,str):
         if origin is None:
           origin = fix[:2]
@@ -157,7 +170,7 @@ def record(index, read, emit, seconds, poll=None, stopped=None):
         counts["mixed_layers"] += 1
       emit(dict(elapsed_ms=int((now-start)*1000), gps=result, **extra))
       next_tick = now + .5
-    time.sleep(.05 if poll else .1)
+    time.sleep(.05 if poll or capture else .1)
   return dict(counts)
 
 
