@@ -10,7 +10,7 @@ $secret="$store.xml"
 New-Item -Type Directory -Force -Path "$out/classes","$out/dex",$usb | Out-Null
 function Confirm-ExitCode {if($LASTEXITCODE){throw "Tool failure $LASTEXITCODE"}}
 [IO.File]::WriteAllText("$out/NavProbe.java","package io.c2nav.observer;`n"+[IO.File]::ReadAllText("$PSScriptRoot/../NavProbe.java"))
-javac --release 8 -encoding UTF-8 -classpath $jar -d "$out/classes" Main.java "$out/NavProbe.java"
+javac --release 8 -encoding UTF-8 -classpath $jar -d "$out/classes" Main.java Wifi.java "$out/NavProbe.java"
 Confirm-ExitCode
 $classes=(Get-ChildItem "$out/classes" -Filter '*.class' -Recurse).FullName
 & "$bt/d8.bat" --min-api 19 --lib $jar --output "$out/dex" $classes

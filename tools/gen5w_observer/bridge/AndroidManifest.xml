@@ -1,7 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.c2nav.observer" android:versionCode="1" android:versionName="1.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.c2nav.observer" android:versionCode="2" android:versionName="1.1">
   <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="28"/>
   <uses-permission android:name="android.permission.INTERNET"/>
-  <application android:label="콤마 내비 연결" android:allowBackup="false" android:theme="@android:style/Theme.Holo.Light.NoActionBar">
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+  <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+  <application android:label="콤마 내비 연결" android:allowBackup="false" android:theme="@android:style/Theme.Holo.NoActionBar">
+    <activity android:name=".Wifi" android:exported="false" android:screenOrientation="landscape" android:windowSoftInputMode="stateAlwaysHidden|adjustResize"/>
     <activity android:name=".Main" android:exported="true" android:screenOrientation="landscape">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
