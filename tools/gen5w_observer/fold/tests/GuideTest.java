@@ -20,6 +20,18 @@ public final class GuideTest {
     check("1,200m 전방 우회전",false,true,-1,-1);
     check("카메라 매장 200m",false,false,-1,-1);
     check("다음 우회전 200m 과속단속",true,true,-1,200);
+    if(!Guide.matches("navigation","arbitrary",123)||!Guide.matches("service","400_NAVIGATION",101)
+        ||Guide.matches("service","400_NAVIGATION",102)||Guide.matches("service","other",101)
+        ||Guide.matches(null,"400_NAVIGATION",101))throw new AssertionError("channel filter");
+    total+=5;
+    Guide display=new Guide();
+    display.displayField("1.1km");display.displayField("1.1km");
+    if(display.display!=1100||display.camera||display.meters!=-1)throw new AssertionError("display");
+    display.displayField("900 m");
+    if(display.display!=-2)throw new AssertionError("conflict");
+    Guide speed=new Guide();speed.displayField("60km/h");
+    if(speed.display!=-1)throw new AssertionError("speed");
+    total+=3;
     System.out.println("guide parser cases passed: "+total);
   }
 }
