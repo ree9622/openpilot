@@ -32,6 +32,9 @@ def collect(name, obj):
     add("wheel_deg", obj.steeringAngleDeg)
     add("speed_kph", obj.vEgo, 3.6)
     out["driver_steering"] = bool(obj.steeringPressed)
+    add("accel",getattr(obj,"aEgo",None))
+    if hasattr(obj,"brakePressed") and hasattr(obj,"gasPressed"):
+      out.update(brake=bool(obj.brakePressed),gas=bool(obj.gasPressed))
     if hasattr(obj,"leftBlinker") and hasattr(obj,"rightBlinker"):
       out["blinker"] = bool(obj.leftBlinker or obj.rightBlinker)
   elif name == "liveParameters":
@@ -111,7 +114,7 @@ def summary(rows):
   config = next((r["steering"] for r in rows if "steering" in r),{})
   samples = [r["health"] for r in rows if r.get("health")]
   result = {}
-  for field in ("lane_cm","wheel_deg","speed_kph","offset_deg","mean_offset_deg","learned_ratio",
+  for field in ("accel","lane_cm","wheel_deg","speed_kph","offset_deg","mean_offset_deg","learned_ratio",
                 "applied_ratio","roll_deg","pitch_deg","yaw_deg","cpu_c","gpu_c","free_percent",
                 "free_gib","inference_ms","lag_ms","drop_percent","observer_ms"):
     result[field] = stats([s[field] for s in samples if type(s.get(field)) in (int,float) and math.isfinite(s[field])])

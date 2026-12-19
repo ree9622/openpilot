@@ -11,7 +11,7 @@ from field_run import FILES, BASE
 def make(db, out):
   files = {name: (db if name == "field.db" else BASE/name).read_bytes() for name in FILES}
   hashes = {k: hashlib.sha256(v).hexdigest() for k, v in files.items()}
-  for name in ("CAR.md", "car_setup.py", "device_snapshot.py", "curve_lab.py", "curve_lab.html", "STEERING.md", "camera_sim.py", "camera_sim.html", "trip_stress.py", "TRIP.md", "FIELD.md", "ROAD.md", "DIRECT.md", "field_run.py", "field_sim.py", "drive_report.py",
+  for name in ("UPGRADE.md", "CUSTOM.md", "ROAD19.md", "CAR.md", "car_setup.py", "device_snapshot.py", "curve_lab.py", "curve_lab.html", "STEERING.md", "camera_sim.py", "camera_sim.html", "trip_stress.py", "TRIP.md", "FIELD.md", "ROAD.md", "DIRECT.md", "field_run.py", "field_sim.py", "drive_report.py",
                "direct.py", "direct_setup.py", "auto_update.py", "road_join.py", "road_direction.py",
                "field_build.py", "camera_index.py", "camera_download.py"):
     files[name] = (BASE/name).read_bytes()

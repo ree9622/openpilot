@@ -16,7 +16,8 @@ def generate(folder):
     t = i/2
     heading = .12+.28*math.sin(t/19)+sum(a*(1+math.tanh((t-k)/2.8))/2 for k,a in
         ((28,1.3),(55,-1.5),(82,1.52),(117,1.1),(146,-1.38)))
-    speed = 12+2*math.sin(t/6)
+    speed = 12+2*math.sin(t/6)-3.4*(math.tanh((t-42)/1.1)-math.tanh((t-49)/3))
+    accel = math.cos(t/6)/3-3.4*(1/math.cosh((t-42)/1.1)**2/1.1-1/math.cosh((t-49)/3)**2/3)
     east += speed*.5*math.sin(heading) if i else 0
     north += speed*.5*math.cos(heading) if i else 0
     angle = 4*math.sin(t/5)+sum(a*math.exp(-((t-k)/3.5)**2) for k,a in ((28,52),(55,-49),(82,59),(117,45),(146,-36)))
@@ -43,7 +44,7 @@ def generate(folder):
     row["tracking"]=[[j*50,3,wave(j/20),wave(j/20-.35)] for j in range(max(0,i*10-9),i*10+1)] if t>=90 else []
     if not i:
       row["steering"]=dict(base_ratio=15.5,max_ratio=17.5,live_ratio_enabled=1,angle_adjust_deg=.1,actuator_s=.36)
-    h['method']=3
+    h.update(method=3,accel=round(accel,3),brake=False,gas=False)
     if t in (40,145):
       rows.append(dict(elapsed_ms=i*500,turn=dict(maneuver="left" if t==40 else "right")))
     rows.append(row)

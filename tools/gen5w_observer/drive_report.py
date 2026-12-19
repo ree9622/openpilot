@@ -83,6 +83,8 @@ def write_report(path, labels=None, demo=False):
   report["review"] = review(rows)
   from delay_review import analyze
   report["delay"] = analyze(rows)
+  from trip_priority import classify
+  report["priority"] = classify(rows,report)
   report["demo"] = demo
   counts = report["counts"]
   def value(n):
@@ -119,6 +121,14 @@ def write_report(path, labels=None, demo=False):
                 "차선 중심은 카메라 기준 추정치입니다. 회전 안내는 단속 정답이 아닙니다."])
   for item in wheel["alerts"]+nav["events"]:
     lines.append("- {start_s}초 · {title}".format(**item))
+  priority=report["priority"]
+  head=["# 주행 종합 검토", "",
+        "조향 검사 {}구간 · 가속도 표본 {}개 · 검토 후보 {}건".format(
+          priority["steering_windows"],priority["acceleration_samples"],len(priority["items"])),
+        "검토 순서는 위험 등급이 아닙니다. 같은 시간에 관측한 정보로 감속 원인을 단정하지 않습니다."]
+  head.extend("- "+reason for reason in priority["gaps"])
+  head.extend("- {priority}순위 · {start_s}초 · {title} · {detail}".format(**e) for e in priority["items"])
+  lines=head+[""]+lines
   if demo:
     lines.insert(0, "**가상 주행 예시 · 실차 기록 아님**")
   for ext, content in ((".report.html",render(rows,report)),(".report.json", json.dumps(report,ensure_ascii=False)),(".report.md","\n".join(lines)+"\n")):

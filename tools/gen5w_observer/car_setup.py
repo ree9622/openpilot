@@ -46,7 +46,7 @@ def install(call, adb, host, nav, dest):
     return int(result.split()[1])
   def check_receiver():
     state=call(GUARD+"if test -e "+ROOT+"; then cd "+ROOT+
-               "; test -f pair.key; test -f delay_review.py; grep -q ack_pulses direct.py; "+
+               "; test -f pair.key; test -f trip_priority.py; grep -q ack_pulses direct.py; "+
                "if test -e receiver.lock && kill -0 \"$(cat receiver.lock)\" 2>/dev/null; then exit 19; fi; fi; echo parked")
     if state.strip()!=b"parked":
       raise RuntimeError("not parked or older receiver")
