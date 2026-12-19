@@ -33,7 +33,7 @@ def context_gate(road, direction, level, camera_road, camera_direction, camera_l
     return "other_road"
   if direction in (1, 2) and camera_direction in (1, 2) and direction != camera_direction:
     return "opposite"
-  levels = ("ground", "elevated", "tunnel")
+  levels = ("ground", "elevated", "underpass", "bridge", "tunnel")
   if level in levels and camera_level in levels and level != camera_level:
     return "other_level"
   if not road or not camera_road or direction not in (1, 2) or camera_direction not in (1, 2, 3):
@@ -49,6 +49,9 @@ class FieldIndex:
     if self.db.execute("PRAGMA user_version").fetchone()[0] != 2:
       raise ValueError("wrong index version")
 
+    fields = {c[1] for c in self.db.execute("pragma table_info(cameras)")}
+    self.extra = "heading,evidence,layers" if {"heading","evidence","layers"} <= fields else "NULL,NULL,NULL"
+
   def lookup(self, fix, context=(None, None, None)):
     if isinstance(fix, str):
       return {"status": fix}
@@ -56,10 +59,10 @@ class FieldIndex:
     a = math.radians(bearing)
     hits = []
     rejected = Counter()
-    rows = self.db.execute("SELECT lat,lon,road,dir,level,kind,section,lim FROM cameras "
+    rows = self.db.execute("SELECT lat,lon,road,dir,level,kind,section,lim,"+self.extra+" FROM cameras "
                            "WHERE cell BETWEEN ? AND ? AND lon BETWEEN ? AND ?",
                            (int(lat*100)-1, int(lat*100)+1, lon-.008, lon+.008))
-    for y, x, road, direction, level, kind, section, limit in rows:
+    for y, x, road, direction, level, kind, section, limit, heading, evidence, layers in rows:
       n, e = (y-lat)*111195, (x-lon)*111195*math.cos(math.radians(lat))
       ahead = n*math.cos(a)+e*math.sin(a)
       across = abs(e*math.cos(a)-n*math.sin(a))
@@ -69,12 +72,21 @@ class FieldIndex:
       if status in ("other_road", "opposite", "other_level"):
         rejected[status] += 1
         continue
-      hits.append((status, kind, section, limit, ahead))
+      alignment = "unresolved"
+      if heading is not None and evidence and direction in (1, 2):
+        delta = abs((heading-bearing+180) % 360-180)
+        alignment = "along" if delta <= 30 else "against" if delta >= 150 else "crossing"
+        if alignment != "along":
+          status = "direction_conflict"
+      elif direction == 3:
+        alignment = "bidirectional"
+      hits.append((status, kind, section, limit, ahead, alignment, evidence, layers))
     if len(hits) != 1:
       return {"status": "ambiguous" if hits else "no_candidate", "count": len(hits),
               "excluded": dict(rejected)}
-    status, kind, section, limit, ahead = hits[0]
-    result = {"status": status, "candidate_types": kind.split("+"), "section": section,
+    status, kind, section, limit, ahead, alignment, evidence, layers = hits[0]
+    result = {"status": status, "alignment": alignment, "named_ends": evidence or 0,
+              "nearby_layers": layers.split("+") if layers else [], "candidate_types": kind.split("+"), "section": section,
               "range_bucket_m": int(ahead//50)*50, "excluded": dict(rejected)}
     if status == "consistent" and limit and ("speed" in kind.split("+") or section in ("start", "end")):
       result["reference_kph"] = limit
@@ -103,10 +115,14 @@ def record(index, read, emit, seconds, poll=None):
     if poll:
       for turn in poll():
         emit(dict(turn=turn, elapsed_ms=int((now-start)*1000)))
-        counts["turns"] += 1
+        counts["connected" if turn["maneuver"] == "connected" else "turns"] += 1
     if now >= next_tick:
       result = index.lookup(read())
       counts[result["status"]] += 1
+      if result.get("alignment") in ("along", "against", "crossing"):
+        counts["heading_"+result["alignment"]] += 1
+      if len(result.get("nearby_layers", ())) > 1:
+        counts["mixed_layers"] += 1
       emit(dict(elapsed_ms=int((now-start)*1000), gps=result))
       next_tick = now + .5
     time.sleep(.05 if poll else .1)
@@ -123,17 +139,34 @@ def turn_receiver(pair):
   sock.bind((address, PORT))
   sock.setblocking(False)
 
+  from bridge_receiver import acknowledge
+  owner = None
+
   def poll():
+    nonlocal owner
     for _ in range(8):
       try:
-        data = sock.recv(513)
+        data, peer = sock.recvfrom(513)
       except BlockingIOError:
         break
-      event = receiver.parse(data, int(time.time()*1000))
+      if owner is not None and peer != owner:
+        continue
+      now = int(time.time()*1000)
+      event = receiver.parse(data, now)
+      if event is None and receiver.last == 1:
+        # A lost first acknowledgement may cause the same sender to retry.
+        event = Receiver(key).parse(data, now)
+      if event and event["kind"] == "ready" and event["seq"] == 1 and not event["fields"]:
+        acknowledge(sock, peer, key, data)
+        if owner is None:
+          owner = peer
+          yield {"maneuver": "connected"}
+        continue
       if event:
         turn = convert(event)
         if turn:
           yield turn
+  poll.close = sock.close
   return poll
 
 
@@ -154,7 +187,12 @@ def main():
     def emit(row):
       print(json.dumps(row, allow_nan=False), file=output, flush=True)
     print("ready", flush=True)
-    counts = record(index, read, emit, args.seconds, poll)
+    try:
+      counts = record(index, read, emit, args.seconds, poll)
+    finally:
+      if poll:
+        poll.close()
+      index.db.close()
     emit({"summary": counts})
     print(json.dumps(counts))
     return 0 if any(k in counts for k in ("stationary_or_speed_invalid", "poor_heading",

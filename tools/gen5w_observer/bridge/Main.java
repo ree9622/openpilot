@@ -10,14 +10,18 @@ import java.security.MessageDigest;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
-/** User-started, foreground-only diagnostic. No privileged permissions. */
-public final class Main extends Activity {
+/** Manual observation stops on pause. Paired sessions have a fixed deadline. */
+public class Main extends Activity {
+  public static final class Paired extends Main {}
   private TextView status;
   private Button button;
+  private boolean paired;
+  private String pending;
+  private long duration=1800000;
   private volatile Thread active;
   private volatile Process reader;
   private final android.os.Handler ui=new android.os.Handler();
-  private final Runnable timeout=new Runnable(){public void run(){stop("30분 진단 종료");}};
+  private final Runnable timeout=new Runnable(){public void run(){stop("진단 시간 종료");}};
 
   static final int BG=0xff0b1827, WHITE=0xfff4f8ff, ACCENT=0xff75e6d3;
   static void style(Button b,int color){
@@ -40,8 +44,10 @@ public final class Main extends Activity {
     panel.setOrientation(LinearLayout.VERTICAL);
     panel.setPadding(28,15,28,15);
     scroll.setBackgroundColor(BG);panel.setBackgroundColor(BG);scroll.addView(panel);
-    line(panel,"콤마 내비 연결    /    정차 진단   1.2",26);
-    line(panel,"수신기와 같은 무선망에서 연결 파일을 준비하세요.\n차량 제어 없음  ·  화면을 벗어나면 종료",17);
+    line(panel,"콤마 내비 연결    /    정차 진단   1.3",26);
+    line(panel,this instanceof Paired ?
+      "연동 진단  ·  화면을 바꿔도 지정 시간까지 진행합니다.\n종료 버튼 또는 뒤로 가기로 중지하세요." :
+      "수신기와 같은 무선망에서 연결 파일을 준비하세요.\n차량 제어 없음  ·  화면을 벗어나면 종료",17);
     Button wifi=new Button(this);
     style(wifi,0xff14568b);
     wifi.setText("와이파이 검색  ·  핫스팟 직접 연결");
@@ -57,19 +63,30 @@ public final class Main extends Activity {
     panel.addView(button);
     button.setOnClickListener(new View.OnClickListener(){public void onClick(View v){
       if(active!=null){stop("사용자 종료");return;}
+      final String session=pending;
+      pending=null;
       button.setText("종료");
       status.setText("수신기 확인 중");
-      active=new Thread(new Runnable(){public void run(){observe();}});
-      ui.postDelayed(timeout,1800000);
+      active=new Thread(new Runnable(){public void run(){observe(session);}});
+      ui.postDelayed(timeout,duration);
       active.start();
     }});
     setContentView(scroll);
+    String id=getIntent().getStringExtra("c2session");
+    if(this instanceof Paired && bundle==null && id!=null && id.matches("[a-f0-9]{32}")){
+      pending=id;
+      paired=true;
+      duration=1000L*Math.min(1800,Math.max(1,getIntent().getIntExtra("seconds",900)));
+      button.performClick();
+    }
   }
 
-  protected void onPause(){stop("대기 중");super.onPause();}
+  protected void onPause(){if(!paired || isFinishing())stop("대기 중");super.onPause();}
+  protected void onDestroy(){stop("종료");super.onDestroy();}
 
   synchronized void stop(String text){
     ui.removeCallbacks(timeout);
+    paired=false;
     active=null;
     if(reader!=null){reader.destroy();reader=null;}
     status.setText(text);
@@ -97,17 +114,20 @@ public final class Main extends Activity {
     if(!MessageDigest.isEqual(mac.doFinal(hello),received))throw new IOException();
   }
 
-  void observe(){
+  void observe(String session){
     DatagramSocket sock=null;
     Process child=null;
     try {
       File root=getExternalFilesDir(null);
       if(root==null){show("앱 저장 공간 없음",true);return;}
-      File pair=new File(root,"nav-pair.txt");
+      File pair=new File(root,session==null?"nav-pair.txt":"once-"+session+".txt");
       if(!pair.isFile()||pair.length()>100){show("연결 파일 없음  ·  수신기 설정이 필요합니다",true);return;}
       String host,key;
       try(BufferedReader br=new BufferedReader(new FileReader(pair))){
         host=br.readLine();key=br.readLine();
+      }
+      if(session!=null && (Math.abs(System.currentTimeMillis()-pair.lastModified())>120000 || !pair.delete())){
+        show("일회 연결 파일 만료 또는 정리 실패",true);return;
       }
       if(host==null||key==null||!key.matches("[0-9a-f]{64}")||
           !host.matches("(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.)[0-9.]+")||
@@ -120,7 +140,11 @@ public final class Main extends Activity {
       sock.setSoTimeout(2000);
       long seq=1;
       if(active!=Thread.currentThread())return;
-      handshake(sock,mac);
+      for(int attempt=0;attempt<4;attempt++){
+        if(active!=Thread.currentThread())return;
+        try{handshake(sock,mac);break;}
+        catch(SocketTimeoutException e){if(attempt==3)throw e;}
+      }
       show("수신기 응답 확인  ·  순정 안내 미확인",false);
       synchronized(this){
         if(active!=Thread.currentThread())return;
