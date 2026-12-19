@@ -1,0 +1,139 @@
+"""Read-only OPKR C2 observations. No publishers, tuning writes or vehicle identifiers."""
+import math
+from pathlib import Path
+
+SETTINGS = {"OpkrSteerAngleCorrection": ("angle_adjust_deg", .1),
+            "SteerActuatorDelayAdj": ("actuator_s", .01),
+            "SteerRatioAdj": ("base_ratio", .01), "SteerRatioMaxAdj": ("max_ratio", .01),
+            "OpkrLiveSteerRatio": ("live_ratio_enabled", 1)}
+CHANNELS = ("carState", "liveParameters", "liveCalibration", "controlsState",
+            "deviceState", "modelV2")
+
+
+def settings(folder=Path("/data/params/d")):
+  values = {}
+  for key, (field, scale) in SETTINGS.items():
+    try:
+      raw = (folder/key).read_bytes()
+      if len(raw) <= 12:
+        values[field] = round(int(raw)*scale, 4)
+    except (OSError, ValueError):
+      pass
+  return values
+
+
+def collect(name, obj):
+  out = {}
+  def add(field, value, factor=1):
+    if value is not None and math.isfinite(value):
+      out[field] = round(value*factor, 3)
+  if name == "carState":
+    add("wheel_deg", obj.steeringAngleDeg)
+    add("speed_kph", obj.vEgo, 3.6)
+    out["driver_steering"] = bool(obj.steeringPressed)
+  elif name == "liveParameters":
+    out["learned_valid"] = bool(obj.valid)
+    add("offset_deg", obj.angleOffsetDeg)
+    add("mean_offset_deg", obj.angleOffsetAverageDeg)
+    add("learned_ratio", obj.steerRatio)
+    add("stiffness", obj.stiffnessFactor)
+  elif name == "liveCalibration":
+    add("cal_status", obj.calStatus)
+    add("cal_percent", obj.calPerc)
+    for key, value in zip(("roll_deg","pitch_deg","yaw_deg"),obj.rpyCalib):
+      add(key, value, 180/math.pi)
+  elif name == "controlsState":
+    add("applied_ratio", obj.steerRatio)
+    add("lag_ms", obj.cumLagMs)
+  elif name == "deviceState":
+    for key, temps in (("cpu_c",obj.cpuTempC),("gpu_c",obj.gpuTempC)):
+      valid = [x for x in temps if math.isfinite(x) and 0 < x < 160]
+      if valid:
+        add(key, max(valid))
+    if 0 <= obj.freeSpacePercent <= 100:
+      add("free_percent", obj.freeSpacePercent)
+    status = str(obj.thermalStatus)
+    if status in ("green","yellow","red","danger"):
+      out["thermal"] = status
+  elif name == "modelV2":
+    if obj.modelExecutionTime > 0:
+      add("inference_ms", obj.modelExecutionTime, 1000)
+    if 0 <= obj.frameDropPerc <= 100:
+      add("drop_percent", obj.frameDropPerc)
+  return out
+
+
+class Monitor:
+  def __init__(self, messaging, clock):
+    self.sockets = {}
+    self.messaging, self.clock = messaging, clock
+    for channel in CHANNELS:
+      try:
+        self.sockets[channel] = messaging.sub_sock(channel, conflate=True)
+      except Exception:
+        continue
+
+  def read(self):
+    data = {}
+    for name, sock in self.sockets.items():
+      try:
+        event = self.messaging.recv_one_or_none(sock)
+        if event is None or not event.valid:
+          continue
+        if not 0 <= self.clock()-event.logMonoTime/1e9 <= (2 if name=="deviceState" else 1):
+          continue
+        data.update(collect(name,getattr(event,name)))
+      except Exception:
+        continue
+    return data
+
+
+def stats(values):
+  data = sorted(values)
+  return dict(n=len(data),low=data[0],high=data[-1],mean=round(sum(data)/len(data),3),
+              p95=data[math.ceil(.95*len(data))-1]) if data else None
+
+
+def summary(rows):
+  config = next((r["steering"] for r in rows if "steering" in r),{})
+  samples = [r["health"] for r in rows if r.get("health")]
+  result = {}
+  for field in ("wheel_deg","speed_kph","offset_deg","mean_offset_deg","learned_ratio",
+                "applied_ratio","roll_deg","pitch_deg","yaw_deg","cpu_c","gpu_c","free_percent",
+                "free_gib","inference_ms","lag_ms","drop_percent","observer_ms"):
+    result[field] = stats([s[field] for s in samples if type(s.get(field)) in (int,float) and math.isfinite(s[field])])
+  flags = {}
+  def flag(name, condition):
+    if condition:
+      flags[name] = flags.get(name,0)+1
+  flag("ratio_range", "base_ratio" in config and "max_ratio" in config and
+       (config["base_ratio"] <= 0 or config["max_ratio"] < config["base_ratio"]))
+  flag("delay_negative",config.get("actuator_s",0)<0)
+  for s in samples:
+    flag("offset_range", any(abs(s.get(key,0))>=10 for key in ("offset_deg","mean_offset_deg")))
+    flag("cal_invalid",s.get("cal_status")==2)
+    flag("learned_invalid",s.get("learned_valid") is False)
+    flag("thermal_warning",s.get("thermal") in ("red","danger"))
+    flag("low_storage",s.get("free_percent",100)<=2)
+    flag("over_frame",s.get("inference_ms",0)>50)
+  cal = next((s for s in reversed(samples) if "cal_status" in s),{})
+  return dict(config=config, samples=len(samples), metrics=result, flags=flags,
+              calibration=cal.get("cal_status"), progress=cal.get("cal_percent"))
+
+
+def render(rows, report):
+  import json
+  points = []
+  for row in rows:
+    if "gps" not in row:
+      continue
+    h = row.get("health", {})
+    point = {"t":row["elapsed_ms"]/1000, "xy":row.get("xy"),
+             "gps":row["gps"].get("status")}
+    for key in report["health"]["metrics"]:
+      if type(h.get(key)) in (int,float) and math.isfinite(h[key]):
+        point[key] = h[key]
+    points.append(point)
+  payload = json.dumps(dict(points=points,report=report),ensure_ascii=True,allow_nan=False)
+  template = Path(__file__).with_name("trip_view.html").read_text(encoding="utf8")
+  return template.replace("__DATA__", payload.replace("<","\\u003c"))

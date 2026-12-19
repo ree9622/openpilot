@@ -96,6 +96,8 @@ class FieldIndex:
 def source():
   from cereal import messaging
   from common.clock import sec_since_boot
+  from trip_health import Monitor
+  monitor = Monitor(messaging, sec_since_boot)
   sock = messaging.sub_sock("gpsLocationExternal", conflate=True)
 
   def read():
@@ -103,6 +105,7 @@ def source():
     if msg is None:
       return "no_message"
     return sample(msg, int(sec_since_boot()*1e9), int(time.time()*1000))
+  read.monitor = monitor
   return read
 
 
@@ -110,6 +113,10 @@ def record(index, read, emit, seconds, poll=None, stopped=None):
   counts = Counter()
   start = time.monotonic()
   next_tick = start
+  monitor = getattr(read,"monitor",None)
+  origin = None
+  next_disk = start
+  first = True
   while time.monotonic()-start < seconds and not (stopped and stopped()):
     now = time.monotonic()
     if poll:
@@ -117,13 +124,38 @@ def record(index, read, emit, seconds, poll=None, stopped=None):
         emit(dict(turn=turn, elapsed_ms=int((now-start)*1000)))
         counts[turn["maneuver"] if turn["maneuver"] in ("connected","factory") else "turns"] += 1
     if now >= next_tick:
-      result = index.lookup(read())
+      tick = time.monotonic()
+      fix = read()
+      result = index.lookup(fix)
+      extra = {}
+      if not isinstance(fix,str):
+        if origin is None:
+          origin = fix[:2]
+        # Absolute coordinates never leave this function.
+        east = (fix[1]-origin[1])*111195*math.cos(math.radians(origin[0]))
+        north = (fix[0]-origin[0])*111195
+        extra["xy"] = [round(east),round(north)]
+      if monitor:
+        from trip_health import settings
+        if first:
+          extra["steering"] = settings()
+          first = False
+        health = monitor.read()
+        if now >= next_disk:
+          import shutil
+          try:
+            health["free_gib"] = round(shutil.disk_usage("/data").free/1024**3,3)
+          except OSError:
+            pass
+          next_disk = now + 10
+        health["observer_ms"] = round((time.monotonic()-tick)*1000,3)
+        extra["health"] = health
       counts[result["status"]] += 1
       if result.get("alignment") in ("along", "against", "crossing"):
         counts["heading_"+result["alignment"]] += 1
       if len(result.get("nearby_layers", ())) > 1:
         counts["mixed_layers"] += 1
-      emit(dict(elapsed_ms=int((now-start)*1000), gps=result))
+      emit(dict(elapsed_ms=int((now-start)*1000), gps=result, **extra))
       next_tick = now + .5
     time.sleep(.05 if poll else .1)
   return dict(counts)
