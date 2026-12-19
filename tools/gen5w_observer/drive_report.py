@@ -72,10 +72,14 @@ def evaluate(rows, labels=None):
               events=events)
 
 
-def write_report(path, labels=None):
+def write_report(path, labels=None, demo=False):
   path = Path(path)
   with path.open(encoding="ascii") as f:
-    report = evaluate((json.loads(line) for line in f), labels)
+    rows = [json.loads(line) for line in f]
+    report = evaluate(rows, labels)
+  from trip_health import summary, render
+  report["health"] = summary(rows)
+  report["demo"] = demo
   counts = report["counts"]
   def value(n):
     return "미검증" if n is None else str(n)
@@ -91,7 +95,19 @@ def write_report(path, labels=None):
   for row in report["events"]:
     lines.append("|{}|{}|{}|{}|".format(row["start_s"],{None:"보류", True:"있음",False:"없음"}[row["candidate"]],
                  status[row["status"]],"있음" if row["factory_hint"] else "-"))
-  for ext, content in ((".report.json", json.dumps(report,ensure_ascii=False)),(".report.md","\n".join(lines)+"\n")):
+  health = report["health"]
+  lines.extend(["", "## 조향과 장비 상태", "",
+                "장비 표본 {}개".format(health["samples"]),
+                "카메라 보정 "+{0:"진행 중",1:"완료",2:"유효하지 않음"}.get(health["calibration"],"미수신")])
+  for k, title in [("wheel_deg","조향각(도)"),("mean_offset_deg","평균 보정각(도)"),
+                   ("applied_ratio","적용 조향비"),("cpu_c","중앙 처리 장치(도)"),
+                   ("gpu_c","그래픽 처리 장치(도)"),("free_gib","남은 공간(기비바이트)"),
+                   ("inference_ms","모델 계산(밀리초)"),("drop_percent","누락률(퍼센트)")]:
+    m = health["metrics"][k]
+    lines.append("- "+title+" "+("최소 {low} · 평균 {mean} · 최대 {high}".format(**m) if m else "미수신"))
+  if demo:
+    lines.insert(0, "**가상 주행 예시 · 실차 기록 아님**")
+  for ext, content in ((".report.html",render(rows,report)),(".report.json", json.dumps(report,ensure_ascii=False)),(".report.md","\n".join(lines)+"\n")):
     with tempfile.NamedTemporaryFile(dir=str(path.parent),mode="w",encoding="utf8",delete=False) as tmp:
       tmp.write(content)
     os.replace(tmp.name, str(path.with_suffix(ext)))

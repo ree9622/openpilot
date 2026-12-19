@@ -1,0 +1,77 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>콤마 2 · 주행 분석</title>
+<style>
+*{box-sizing:border-box}body{background:#f2f5f6;color:#182f3c;font:15px/1.6 "Malgun Gothic",sans-serif;margin:0;font-variant-numeric:tabular-nums;letter-spacing:-.03em}main{max-width:1220px;margin:auto;padding:24px}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{margin:6px 0 22px}h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:-.06em}h2{font-size:18px}small,.sub{font-size:13px;color:#546d78}#tag{background:#d5efe7;color:#006549;border-radius:20px;padding:6px 14px;font-weight:bold}#tag.demo{background:#ffead0;color:#8b4100}.cards,.grid,.detail{display:grid;gap:14px;margin-bottom:14px}.cards{grid-template-columns:repeat(4,1fr)}.grid{grid-template-columns:1fr 1.2fr}.detail{grid-template-columns:1fr 1fr}section,.card,nav{min-width:0;background:white;border:1px solid #dfe6e7;border-radius:16px;padding:19px}.card strong{display:block;font-size:25px;line-height:1.55}.card span{font-size:13px}.card small{display:block}#route{background:#102e3a;border:none;color:white}#route .sub{color:#b1cdd5}svg{display:block;width:100%;cursor:crosshair}#map{height:322px}#plot{height:236px}input{width:100%;accent-color:#00866f;cursor:pointer}nav{margin:0 0 14px;padding:12px 20px;display:grid;grid-template-columns:auto 1fr auto}#clock{font-size:19px;font-weight:bold}button,select{font:inherit;border:1px solid #c7d8dd;background:#fff;color:#183544;border-radius:9px;padding:6px 12px;cursor:pointer}button:hover,button:focus{background:#e5f6f0}#value{font-size:26px;font-weight:bold;color:#00785e}#events{display:flex;gap:8px;overflow:auto;padding:12px 0 4px}#events button{white-space:nowrap;font-size:14px}#events .bad{background:#fff1e3;color:#994100;border-color:#ffc188}#events .chosen{outline:2px solid #126d64;outline-offset:-2px}.item{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #edf1f2;padding:8px 0}.item:last-child{border:none}.notice{margin-top:12px;padding:10px 14px;border-radius:10px;background:#fff0df;color:#87400d;font-size:14px}.ok{background:#ecf5f3;color:#286053}footer{padding:12px 0;color:#59707b;font-size:13px}#status{color:#96f3d7}#demo{color:#ae4e13;font-weight:bold}.eyebrow{color:#087660;font-size:13px;font-weight:bold;letter-spacing:.05em}
+@media(max-width:800px){main{padding:13px}.cards{grid-template-columns:1fr 1fr}.grid,.detail{grid-template-columns:1fr}.card,section{padding:14px}#map{height:270px}#plot{height:186px}.card strong{font-size:21px}h1{font-size:23px}#clock{font-size:16px}nav{padding:10px;gap:8px}}
+</style>
+<main><header><div><div class="eyebrow">콤마 2　/　오프라인 진단</div><h1>주행 경로와 장비 상태</h1></div><span id="tag"></span></header>
+<div class="cards" id="cards"></div>
+<div class="grid"><section id="route"><div class="row"><h2>상대 경로</h2><span class="sub"><span style="color:#ffda79">● 후보</span>　<span style="color:#ff8b62">● 불일치</span>　·　북쪽 ↑</span></div>
+<svg id="map" viewBox="0 0 480 320" aria-label="상대 주행 경로"></svg>
+<div class="row"><span class="sub" id="pos"></span><b id="status"></b></div></section>
+<section><div class="row"><h2>시간별 변화</h2><select id="metric" aria-label="측정 항목"></select></div>
+<div class="row"><span id="value"></span><small id="stats"></small></div>
+<svg id="plot" viewBox="0 0 530 220" aria-label="측정값 시계열"></svg>
+<p class="sub">경로나 그래프를 눌러 같은 시점을 확인하세요. 빈 구간은 측정값이 없습니다.</p></section></div>
+<nav><b id="clock"></b><input id="time" type="range" aria-label="기록 시점" min="0" value="0"><span id="total"></span></nav>
+<section style="margin-bottom:14px"><div class="row"><h2>다시 볼 구간</h2><span id="counts" class="sub"></span></div><div id="events"></div><p class="sub">판정 단위는 5초입니다. 정답이 없는 구간은 오탐·미탐으로 집계하지 않습니다.</p></section>
+<div class="detail"><section><h2>조향 설정과 보정</h2><div id="steer"></div></section><section><h2>온도와 처리 성능</h2><div id="device"></div></section></div>
+<footer>조향각은 차량 설정이 적용된 값입니다. 진단은 설정을 바꾸지 않습니다. 상대 경로에도 이동 패턴이 남으므로 파일 공유에 유의하세요.</footer></main>
+<script>
+const data=__DATA__,r=data.report,h=r.health,P=data.points,m=h.metrics,c=h.config,$=id=>document.getElementById(id);
+const dict={wheel_deg:['조향각','°'],offset_deg:['학습 보정각','°'],mean_offset_deg:['평균 보정각','°'],applied_ratio:['적용 조향비',''],learned_ratio:['학습 조향비',''],speed_kph:['차량 속도','㎞/h'],cpu_c:['중앙 처리 장치','℃'],gpu_c:['그래픽 처리 장치','℃'],inference_ms:['모델 처리 시간','㎳'],lag_ms:['주기 편차 (음수는 여유)','㎳'],drop_percent:['프레임 누락률','%'],free_percent:['남은 저장공간','%'],free_gib:['남은 용량','GiB'],observer_ms:['진단 처리 시간','㎳'],pitch_deg:['카메라 상하각','°'],yaw_deg:['카메라 좌우각','°'],roll_deg:['카메라 기울기','°']};
+const flags={ratio_range:'조향비 설정 범위 확인',delay_negative:'음수 지연 설정',offset_range:'학습 보정각 범위 이탈',cal_invalid:'카메라 보정 유효하지 않음',learned_invalid:'학습값 유효하지 않음',thermal_warning:'장비 온도 경고',low_storage:'남은 공간 2% 이하',over_frame:'모델 계산 50밀리초 초과'};
+const fmt=(x,u='')=>Number.isFinite(x)?Number(x.toFixed(2))+u:'미수신',tm=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+const last=P.length?P[P.length-1].t:0, total=Math.max(last,1);
+$('tag').textContent=r.demo?'가상 주행 예시 · 실차 측정 아님':r.complete?'기록 종료 확인':'기록 중단 · 일부 자료';if(r.demo)$('tag').className='demo';
+const cal=['진행 중','완료','유효하지 않음'][h.calibration]||'미수신';
+function card(name,v,s){let box=document.createElement('div');box.className='card';for(let [tag,text] of [['span',name],['strong',v],['small',s]]){let el=document.createElement(tag);el.textContent=text;box.append(el)}$('cards').append(box)}
+card('주행 기록',tm(last),h.samples+'개 장비 표본');card('카메라 보정',cal,'진행률 '+fmt(h.progress,'%'));card('최고 중앙 처리 장치 온도',fmt(m.cpu_c?.high,'℃'),'그래픽 '+fmt(m.gpu_c?.high,'℃'));card('모델 처리 시간',fmt(m.inference_ms?.mean,'㎳'),'95백분위 '+fmt(m.inference_ms?.p95,'㎳'));
+function item(id,k,v){const box=document.createElement('div');box.className='item';let label=document.createElement('span'),value=document.createElement('b');label.textContent=k;value.textContent=v;box.append(label,value);$(id).append(box)}
+for(const [k,v] of [['조향각 설정 보정',fmt(c.angle_adjust_deg,'°')],['기본 / 최대 조향비',fmt(c.base_ratio)+' / '+fmt(c.max_ratio)],['학습 조향비 사용',({0:'꺼짐',1:'켜짐'})[c.live_ratio_enabled]||'미수신'],['조향기 지연 설정',fmt(c.actuator_s,'초')],['학습 보정각 평균',fmt(m.offset_deg?.mean,'°')],['적용 조향비 평균',fmt(m.applied_ratio?.mean)],['카메라 상하 / 좌우 평균',fmt(m.pitch_deg?.mean,'°')+' / '+fmt(m.yaw_deg?.mean,'°')]])item('steer',k,v);
+for(const [k,v] of [['최소 남은 용량',fmt(m.free_gib?.low,' GiB')],['최소 남은 공간',fmt(m.free_percent?.low,'%')],['평균 프레임 누락률',fmt(m.drop_percent?.mean,'%')],['최대 주기 초과 시간',fmt(m.lag_ms?Math.max(0,m.lag_ms.high):null,'㎳')],['진단 대조 시간 평균',fmt(m.observer_ms?.mean,'㎳')]])item('device',k,v);
+for(const id of ['steer','device']){let div=document.createElement('div');let f=Object.keys(h.flags).filter(k=>['thermal_warning','low_storage','over_frame'].includes(k)===(id==='device'));div.className='notice'+(f.length?'':' ok');div.textContent=f.length?f.map(k=>flags[k]+' × '+h.flags[k]).join(' · '):'수신된 항목에서 경고 없음';const missing=(id==='device'?['cpu_c','gpu_c','inference_ms','free_percent']:['wheel_deg','applied_ratio','offset_deg']).filter(k=>!m[k]);
+if(missing.length){div.textContent=(f.length?div.textContent+' · ':'')+'미수신 '+missing.map(k=>dict[k][0]).join(', ');div.className='notice'}$(id).append(div)}
+for(const [k,[name]] of Object.entries(dict))$('metric').add(new Option(name,k));$('metric').value=Object.keys(dict).find(k=>m[k])||'wheel_deg';
+const visible=P.filter(p=>p.xy), xs=visible.map(p=>p.xy[0]),ys=visible.map(p=>p.xy[1]);
+let a=Math.min(...xs),b=Math.max(...xs),d=Math.min(...ys),e=Math.max(...ys),scale=Math.min(380/Math.max(1,b-a),238/Math.max(1,e-d));
+let route='',pen=false;P.forEach((p,i)=>{if(!p.xy){pen=false;return}p.x=240+(p.xy[0]-(a+b)/2)*scale;p.y=157-(p.xy[1]-(e+d)/2)*scale;route+=(pen&&p.t-P[i-1].t<2?'L':'M')+p.x.toFixed(2)+' '+p.y.toFixed(2);pen=true});
+const msg=(x,y,t,color)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" fill="'+color+'" font-size="15">'+t+'</text>';
+const mark=(p,t)=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="6" fill="#d2fff2"/>'+msg(p.x,p.y-12,t,'white');
+$('map').innerHTML=visible.length?'<defs><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" stroke="#274550" fill="none"/></pattern></defs><rect width="480" height="320" fill="url(#grid)"/><path d="'+route+'" stroke="#4cdebe" stroke-width="4" stroke-linejoin="round" fill="none"/>'+mark(visible[0],'시작')+(visible.length>1?mark(visible[visible.length-1],'마지막'):'')+'<circle id="marker" stroke="#fff" stroke-width="3" fill="#ff9a50" r="8"/>':msg(240,157,'유효한 이동 위치가 없습니다','#deedee');
+if(visible.length){
+let pins='';
+for (const event of r.events){
+  const bad=['fp','fn'].includes(event.status);
+  if(!bad && !event.candidate)continue;
+  const pt=visible.find(p=>p.t>=event.start_s&&p.t<event.start_s+5);
+  if(pt)pins+='<circle cx="'+pt.x+'" cy="'+pt.y+'" r="'+(bad?6:4)+'" fill="'+(bad?'#ff8b62':'#ffda79')+'" stroke="#102e3a" stroke-width="2"/>';
+}
+$('marker').insertAdjacentHTML('beforebegin',pins);
+}
+let i=0, key, low, high;const X=p=>60+p.t/total*454,Y=v=>180-154*(v-low)/(high-low);
+function graph(){key=$('metric').value;const s=m[key];$('stats').textContent=s?'평균 '+fmt(s.mean)+'　최대 '+fmt(s.high):'';
+if(!s){$('plot').innerHTML=msg(264,100,'측정값 미수신','#557887');return}
+low=s.low;high=s.high;if(low===high){low-=1;high+=1}
+let g='',line='',draw=false,dots='';for(let n=0;n<=4;n++){let y=26+38.5*n;g+='<path d="M60 '+y+'H514" stroke="#e3e9eb"/>'+msg(27,y+5,fmt(high-(high-low)*n/4),'#52717e');let x=60+n*113.5;g+=msg(x,207,tm(total*n/4),'#52717e')}
+P.forEach((p,j)=>{if(p[key]==null){draw=false;return}const x=X(p),y=Y(p[key]);line+=(draw&&p.t-P[j-1].t<2?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);draw=true;if(s.n<200)dots+='<circle cx="'+x+'" cy="'+y+'" r="2" fill="#008670"/>'});
+$('plot').innerHTML=g+'<path d="'+line+'" stroke="#008670" stroke-width="2" fill="none"/>'+dots+'<line id="cursor" y1="18" y2="184" stroke="#d06a27" stroke-dasharray="4 3"/><circle id="dot" r="5" fill="#df7729"/>'}
+function show(j){i=Number(j);const p=P[i];if(!p){$('clock').textContent='0:00';return}
+$('time').value=i;$('clock').textContent=tm(p.t);$('value').textContent=fmt(p[key],dict[key][1]);$('pos').textContent=p.xy?'동서 '+p.xy[0]+' m　남북 '+p.xy[1]+' m':'위치 미수신';
+$('status').textContent=({ambiguous:'여러 후보',unknown_road_or_direction:'도로·방향 미확인',unknown_level:'도로 층 미확인',direction_conflict:'방향 불일치',no_candidate:'후보 없음',stationary_or_speed_invalid:'정차 또는 속도 미확인',consistent:'조건 일치'})[p.gps]||'판정 보류';
+if($('marker')){$('marker').style.display=p.xy?'':'none';if(p.xy){$('marker').setAttribute('cx',p.x);$('marker').setAttribute('cy',p.y)}}
+if($('cursor')){for(let k of ['x1','x2'])$('cursor').setAttribute(k,X(p));$('dot').style.display=p[key]==null?'none':'';if(p[key]!=null){$('dot').setAttribute('cx',X(p));$('dot').setAttribute('cy',Y(p[key]))}}
+for(const b of $('events').children)b.classList.toggle('chosen',Number(b.dataset.t)===Math.floor(p.t/5)*5)}
+function nearest(fn){let best=Infinity,j=i;P.forEach((p,k)=>{let dist=fn(p);if(dist<best){best=dist;j=k}});show(j)}
+for(const id of ['map','plot'])$(id).onclick=ev=>{const pos=new DOMPoint(ev.clientX,ev.clientY).matrixTransform($(id).getScreenCTM().inverse());nearest(p=>id==='plot'?Math.abs(X(p)-pos.x):p.xy?Math.hypot(p.x-pos.x,p.y-pos.y):Infinity)};
+$('metric').onchange=()=>{graph();show(i)};$('time').max=Math.max(0,P.length-1);$('time').oninput=ev=>show(ev.target.value);$('total').textContent=tm(last);
+$('counts').textContent='오탐 '+(r.false_positives??'미검증')+'　미탐 '+(r.false_negatives??'미검증')+'　보류 '+(r.counts.held||0);
+for(const e of r.events){let reason=({fp:'오탐',fn:'미탐'})[e.status]||(e.factory_hint&&e.candidate===false?'순정 대조':e.candidate?'단속 후보':'');if(!reason)continue;let b=document.createElement('button');b.textContent=tm(e.start_s)+' '+reason;b.dataset.t=e.start_s;if(['fp','fn'].includes(e.status))b.className='bad';b.onclick=()=>nearest(p=>Math.abs(p.t-e.start_s));$('events').append(b)}
+for(const metric of ['offset_deg','inference_ms']){
+const p=P.find(v=>Math.abs(v[metric])>=(metric==='offset_deg'?10:50.001));
+if(!p)continue;
+const b=document.createElement('button');b.textContent=tm(p.t)+(metric==='offset_deg'?' 보정각 확인':' 처리 지연');b.dataset.t=p.t;
+b.onclick=()=>{$('metric').value=metric;graph();show(P.indexOf(p))};$('events').append(b)}
+if(!$('events').children.length)$('events').textContent='별도 표시할 후보 없음';graph();show(0)
+</script></html>

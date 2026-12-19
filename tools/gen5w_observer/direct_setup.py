@@ -48,7 +48,10 @@ def pair(call, address, nav):
     call(cmd,data=data,timeout=90)
   cd=prep+"cd "+ROOT+"; "
   # Reuse the device-local random key after a failed registration, never print it.
+  # An old standalone receiver cannot produce health samples. Preserve its records.
   key=call(cd+"test -f direct.py; cat pair.key").strip()
+  if call(cd+"if test -f trip_health.py; then echo installed; fi").strip()!=b"installed":
+    print("기존 등록 폴더입니다. 개발판의 새 수신기를 적용하기 전에는 기존 측정 항목만 기록됩니다.")
   if not re.fullmatch(b"[0-9a-f]{64}",key):
     raise ValueError("invalid device state")
   call(cd+'touch enabled; if ! test -e receiver.lock || ! kill -0 "$(cat receiver.lock)" 2>/dev/null; then '
