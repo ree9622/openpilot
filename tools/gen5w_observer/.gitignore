@@ -1,0 +1,6 @@
+out/
+*.jsonl
+nav-pair.txt
+OBSERVE*.txt
+__pycache__/
+*.log
