@@ -20,6 +20,10 @@ def sign(text):
 
 
 class TestReceiver(unittest.TestCase):
+  def test_raw_separation(self):
+    for invalid in ("scc_invalid navivalidity=0 nextcamdist=1023", "scc_raw navivalidity=0", "cluster_turn display_milli=1900", "aa nextcamtype=2"):
+      self.assertIsNone(Receiver(KEY).parse(sign("obs1 4000 1 "+invalid),4000))
+
   def test_auth(self):
     p = sign("obs1 4000 1 warning warndist=90")
     r = Receiver(KEY)
@@ -90,14 +94,23 @@ class TestReceiver(unittest.TestCase):
         stamp(0)+" D/ClusterService(22): NaviCluster.updateSLIFNaviInformation() speedLimit: 60",
         stamp(0)+" I/HMG-API ( 3): [KP] AA: turn ev 7 dist=320 address=private",
         stamp(0)+" I/HMG-API( 3): CarPlay: maneuver direction=3",
+        stamp(0)+" I/HMG-API ( 1079): [wireless-carplay-aa] AA: turn ev 4 side 1 angle -1 -> icon 70 display 13 bar 90 d 239 name=private",
         stamp(0)+" I/HMG-API( 3): AA: rerouting",
         stamp(0)+" I/ClusterService( 1): NaviCluster.updateTBTInfo() unrelated=4",
+        stamp(0)+" I/ClusterService( 1): NaviCluster.updateSCC_HU_Navi_P() naviValidity: 0 nextCamDist: 1023",
+        stamp(0)+" I/ClusterService( 1): NaviCluster.updateSCC_HU_Navi_P() naviValidity: 1 nextCamDist: 34 nextCamSpdLimit: 4 lat=37",
+        stamp(0)+" I/NavigationCluster( 1): updateTBTSubInfo() distance: 1.9 unit: 1",
+        stamp(0)+" I/ClusterService( 1): NaviCluster.updateSCC_HU_Navi_P() nextCamDist: 34",
+        stamp(0)+" I/ClusterService( 1): NaviCluster.updateSCC_HU_Navi_P() naviValidity: 0 naviValidity: 1",
       ]
       proc.communicate(("\n".join(lines)+"\n").encode(), timeout=6)
       self.assertEqual(proc.returncode, 0)
       for kind, fields in (("warning", {"warndist":310}), ("sign", {"speedlimit":60}),
                            ("aa", {"ev":7,"dist":320}), ("cp", {"direction":3}),
-                           ("reroute", {}), ("turn", {})):
+                           ("aa", {"ev":4,"aa_side":1,"aa_angle":-1,"aa_icon":70,"aa_display":13,"aa_bar":90,"aa_d":239}),
+                           ("reroute", {}), ("turn", {}), ("scc_invalid", {"navivalidity":0}),
+                           ("scc_raw", {"navivalidity":1,"nextcamdist":34,"nextcamspdlimit":4}),
+                           ("cluster_turn", {"display_milli":1900,"unit_code":1})):
         packet = sock.recv(513)
         self.assertNotIn(b"private", packet)
         self.assertNotIn(b"lat=", packet)

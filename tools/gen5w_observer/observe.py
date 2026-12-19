@@ -14,7 +14,11 @@ from pathlib import Path
 PORT = 39742
 FIELDS = set(("speedlimit limitspeed roadlimitspeed cameraspeedlimit warndist distance remaindist "
               "cameradistance traptype cameratype safetysign bargraphlevel turntype direction ev dist").split())
-KINDS = {"ready", "warning", "sign", "turn", "aa", "cp", "reroute"}
+SCC_FIELDS = set(("navivalidity offroutestatus curlinkcntlane curroadclass curlinkclass "
+                 "nextcamtype nextcamdist nextcamspdlimit rangecaminfo rangecamdist rangecamspdlimit nextturndist1").split())
+AA_FIELDS = FIELDS | set("aa_side aa_angle aa_icon aa_display aa_bar aa_d".split())
+SPECIAL = {"scc_invalid": {"navivalidity"}, "scc_raw": SCC_FIELDS, "cluster_turn": {"display_milli","unit_code"}}
+KINDS = set(SPECIAL) | {"ready", "warning", "sign", "turn", "aa", "cp", "reroute"}
 PARAMS = ("SpeedLimitDecelOff", "StockNaviSpeedEnabled", "OPKRNaviSelect", "OpkrVariableCruise", "CruiseStatemodeSelInit",
           "OpkrSpeedLimitOffset", "OpkrSpeedLimitOffsetOption")
 
@@ -68,10 +72,18 @@ class Receiver:
       fields = {}
       for item in pairs:
         name, value = item.split("=")
-        if name not in FIELDS or name in fields or not re.fullmatch(r"-?\d{1,6}", value):
+        if name not in SPECIAL.get(kind, AA_FIELDS if kind == "aa" else FIELDS) or name in fields or not re.fullmatch(r"-?\d{1,6}", value):
           return None
         fields[name] = int(value)
     except ValueError:
+      return None
+    if kind in SPECIAL and any(n < 0 for n in fields.values()):
+      return None
+    if kind == "cluster_turn" and (set(fields) != SPECIAL[kind] or fields["unit_code"] > 99):
+      return None
+    if kind == "scc_invalid" and (not fields or fields.get("navivalidity") == 1):
+      return None
+    if kind == "scc_raw" and fields.get("navivalidity") != 1:
       return None
     self.last = seq
     return dict(seq=seq, kind=kind, fields=fields, age_ms=now_ms-ts)
