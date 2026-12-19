@@ -49,12 +49,13 @@ def samples(path):
     if proc.wait(): raise RuntimeError("decode")
 
 
-def replay(root):
+def replay(root, extra=()):
   video=root/"korea.webm"
   if hashlib.sha256(video.read_bytes()).hexdigest()!=CLIPS[video.name][0]:
     raise ValueError("video")
   truth=labels()
   models=[Bridge(HERE.parents[1]/"selfdrive/modeld/models/supercombo.onnx",True),Bridge(root/"latest.onnx",False)]
+  models.extend(Bridge(path,False) for path in extra)
   rows=[]
   with ThreadPoolExecutor(2) as pool:
     for i,image in samples(video):
@@ -65,7 +66,7 @@ def replay(root):
       probs=list(pool.map(lambda m:m.step(image),models))
       if i%100:continue
       row=dict(second=t,labels=truth[t])
-      for m,p,key in zip(models,probs,("c2","latest")):
+      for m,p,key in zip(models,probs,("c2","latest",*(p.stem for p in extra))):
         xy=paths(m.last,m.old)
         row[key]=[lateral_at_row(line,198,CAMERAS[video.name],480,270) for line in xy[:2]]+[float(p[4])]
       rows.append(row)
