@@ -12,7 +12,7 @@ def make(db, out):
   files = {name: (db if name == "field.db" else BASE/name).read_bytes() for name in FILES}
   hashes = {k: hashlib.sha256(v).hexdigest() for k, v in files.items()}
   files["checksums.json"] = json.dumps(hashes, sort_keys=True).encode()
-  for name in ("TRIP.md", "FIELD.md", "ROAD.md", "DIRECT.md", "field_run.py", "field_sim.py", "drive_report.py",
+  for name in ("trip_stress.py", "TRIP.md", "FIELD.md", "ROAD.md", "DIRECT.md", "field_run.py", "field_sim.py", "drive_report.py",
                "direct.py", "direct_setup.py", "auto_update.py", "road_join.py", "road_direction.py",
                "field_build.py", "camera_index.py", "camera_download.py"):
     files[name] = (BASE/name).read_bytes()

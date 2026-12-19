@@ -26,6 +26,10 @@ def generate(folder):
              pitch_deg=.74,yaw_deg=.12,roll_deg=.03,cpu_c=round(50+t/12+2*math.sin(t/4),1),
              gpu_c=round(48+t/14,1),inference_ms=round(27+4*math.sin(t/3)+1.2*math.sin(t)+32*math.exp(-((t-111)/2)**2),2),
              lag_ms=round(-2+math.sin(t),2),drop_percent=.25,observer_ms=.42)
+    if 0<=t<20:
+      h.update(active=True,driver_steering=False,blinker=False,learned_valid=True,
+               speed_kph=52,lane_cm=38 if t>=10 else 3,
+               wheel_deg=round(3*math.sin(t*math.pi),2) if t<10 else 1)
     if i%20==0:
       h["free_gib"]=18.7
       h["free_percent"]=37
@@ -36,6 +40,8 @@ def generate(folder):
       row["xy"]=[round(east),round(north)]
     if not i:
       row["steering"]=dict(base_ratio=15.5,max_ratio=17.5,live_ratio_enabled=1,angle_adjust_deg=.1,actuator_s=.36)
+    if t in (40,145):
+      rows.append(dict(elapsed_ms=i*500,turn=dict(maneuver="left" if t==40 else "right")))
     rows.append(row)
   rows.append({"summary":{"demo":True}})
   file.write_text("".join(json.dumps(r)+"\n" for r in rows),encoding="ascii")
