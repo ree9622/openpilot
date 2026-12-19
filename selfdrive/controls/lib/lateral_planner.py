@@ -39,7 +39,8 @@ class LateralPlanner:
     self.lat_mpc = LateralMpc()
     self.reset_mpc(np.zeros(4))
 
-    self.laneless_mode = int(Params().get("LanelessMode", encoding="utf8"))
+    self._settings_reader = Params()
+    self.laneless_mode = int(self._settings_reader.get("LanelessMode", encoding="utf8"))
     self.laneless_mode_status = False
     self.laneless_mode_status_buffer = False
 
@@ -50,7 +51,7 @@ class LateralPlanner:
     self.second = 0.0
     self.model_speed = 255.0
 
-    self.is_mph = not Params().get_bool("IsMetric")
+    self.is_mph = not self._settings_reader.get_bool("IsMetric")
 
   def curve_speed(self, sm, v_ego):
     md = sm['modelV2']
@@ -87,8 +88,8 @@ class LateralPlanner:
   def update(self, sm, CP):
     self.second += DT_MDL
     if self.second > 1.0:
-      self.use_lanelines = not Params().get_bool("EndToEndToggle")
-      self.laneless_mode = int(Params().get("LanelessMode", encoding="utf8"))
+      self.use_lanelines = not self._settings_reader.get_bool("EndToEndToggle")
+      self.laneless_mode = int(self._settings_reader.get("LanelessMode", encoding="utf8"))
       self.second = 0.0
 
     self.v_cruise_kph = sm['controlsState'].vCruise

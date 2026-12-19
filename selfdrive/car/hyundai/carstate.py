@@ -39,11 +39,12 @@ class CarState(CarStateBase):
     self.prev_cruise_buttons = 0
     self.prev_gap_button = 0
     
-    self.steer_anglecorrection = float(int(Params().get("OpkrSteerAngleCorrection", encoding="utf8")) * 0.1)
-    self.gear_correction = Params().get_bool("JustDoGearD")
-    self.fca11_message = Params().get_bool("FCA11Message")
-    self.rd_conf = Params().get_bool("RadarDisable")
-    self.set_spd_five = Params().get_bool("SetSpeedFive")
+    self._settings_reader = Params()
+    self.steer_anglecorrection = float(int(self._settings_reader.get("OpkrSteerAngleCorrection", encoding="utf8")) * 0.1)
+    self.gear_correction = self._settings_reader.get_bool("JustDoGearD")
+    self.fca11_message = self._settings_reader.get_bool("FCA11Message")
+    self.rd_conf = self._settings_reader.get_bool("RadarDisable")
+    self.set_spd_five = self._settings_reader.get_bool("SetSpeedFive")
     self.brake_check = False
     self.cancel_check = False
     
@@ -72,7 +73,7 @@ class CarState(CarStateBase):
     self.prev_cruise_btn = False
     self.acc_active = False
     self.cruise_set_speed_kph = 0
-    self.cruise_set_mode = int(Params().get("CruiseStatemodeSelInit", encoding="utf8"))
+    self.cruise_set_mode = int(self._settings_reader.get("CruiseStatemodeSelInit", encoding="utf8"))
     self.gasPressed = False
 
 
@@ -296,7 +297,7 @@ class CarState(CarStateBase):
     self.cs_timer += 1
     if self.cs_timer > 100:
       self.cs_timer = 0
-      self.map_enabled = Params().get_bool("OpkrMapEnable")
+      self.map_enabled = self._settings_reader.get_bool("OpkrMapEnable")
     self.sm.update(0)
     vCruiseMax = self.sm['controlsState'].vCruise
     self.safety_sign_check = cp.vl["NAVI"]["OPKR_S_Sign"]

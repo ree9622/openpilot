@@ -79,6 +79,7 @@ class Controls:
       self.camera_packets.append("wideRoadCameraState")
 
     params = Params()
+    self._settings_reader = params
     self.joystick_mode = params.get_bool("JoystickDebugMode")
     joystick_packet = ['testJoystick'] if self.joystick_mode else []
 
@@ -225,24 +226,24 @@ class Controls:
     self.new_steerRatio_prev = self.CP.steerRatio
     self.steerRatio_to_send = 0
     self.live_sr = params.get_bool("OpkrLiveSteerRatio")
-    self.live_sr_percent = int(Params().get("LiveSteerRatioPercent", encoding="utf8"))
+    self.live_sr_percent = int(self._settings_reader.get("LiveSteerRatioPercent", encoding="utf8"))
 
-    self.steer_max = int(Params().get("SteerMaxAdj", encoding="utf8"))
+    self.steer_max = int(self._settings_reader.get("SteerMaxAdj", encoding="utf8"))
 
     self.second = 0.0
     self.second2 = 0.0
     self.map_enabled = False
-    self.lane_change_delay = int(Params().get("OpkrAutoLaneChangeDelay", encoding="utf8"))
-    self.auto_enable_speed = max(1, int(Params().get("AutoEnableSpeed", encoding="utf8"))) if int(Params().get("AutoEnableSpeed", encoding="utf8")) > -1 else int(Params().get("AutoEnableSpeed", encoding="utf8"))
+    self.lane_change_delay = int(self._settings_reader.get("OpkrAutoLaneChangeDelay", encoding="utf8"))
+    self.auto_enable_speed = max(1, int(self._settings_reader.get("AutoEnableSpeed", encoding="utf8"))) if int(self._settings_reader.get("AutoEnableSpeed", encoding="utf8")) > -1 else int(self._settings_reader.get("AutoEnableSpeed", encoding="utf8"))
     self.e2e_long_alert_prev = True
     self.unsleep_mode_alert_prev = True
     self.donotdisturb_mode_alert_prev = True
-    self.stock_navi_info_enabled = Params().get_bool("StockNaviSpeedEnabled")
-    self.ignore_can_error_on_isg = Params().get_bool("IgnoreCANErroronISG")
+    self.stock_navi_info_enabled = self._settings_reader.get_bool("StockNaviSpeedEnabled")
+    self.ignore_can_error_on_isg = self._settings_reader.get_bool("IgnoreCANErroronISG")
     self.ready_timer = 0
-    self.osm_waze_spdlimit_offset = int(Params().get("OpkrSpeedLimitOffset", encoding="utf8"))
-    self.osm_waze_spdlimit_offset_option = int(Params().get("OpkrSpeedLimitOffsetOption", encoding="utf8"))
-    self.osm_speedlimit_enabled = Params().get_bool("OSMSpeedLimitEnable")
+    self.osm_waze_spdlimit_offset = int(self._settings_reader.get("OpkrSpeedLimitOffset", encoding="utf8"))
+    self.osm_waze_spdlimit_offset_option = int(self._settings_reader.get("OpkrSpeedLimitOffsetOption", encoding="utf8"))
+    self.osm_speedlimit_enabled = self._settings_reader.get_bool("OSMSpeedLimitEnable")
     self.osm_waze_speedlimit = 255
     self.pause_spdlimit = False
     self.osm_waze_off_spdlimit_init = False
@@ -251,17 +252,17 @@ class Controls:
     self.lkas_temporary_off = False
     self.gap_by_spd_on_temp = True
     try:
-      self.roadname_and_slc = Params().get("RoadList", encoding="utf8").strip().splitlines()[1].split(',')
+      self.roadname_and_slc = self._settings_reader.get("RoadList", encoding="utf8").strip().splitlines()[1].split(',')
     except:
       self.roadname_and_slc = ""
       pass
 
-    self.var_cruise_speed_factor = int(Params().get("VarCruiseSpeedFactor", encoding="utf8"))
+    self.var_cruise_speed_factor = int(self._settings_reader.get("VarCruiseSpeedFactor", encoding="utf8"))
     self.desired_angle_deg = 0
-    self.navi_selection = int(Params().get("OPKRNaviSelect", encoding="utf8"))
+    self.navi_selection = int(self._settings_reader.get("OPKRNaviSelect", encoding="utf8"))
 
-    self.osm_waze_custom_spdlimit_c = list(map(int, Params().get("OSMCustomSpeedLimitC", encoding="utf8").split(',')))
-    self.osm_waze_custom_spdlimit_t = list(map(int, Params().get("OSMCustomSpeedLimitT", encoding="utf8").split(',')))
+    self.osm_waze_custom_spdlimit_c = list(map(int, self._settings_reader.get("OSMCustomSpeedLimitC", encoding="utf8").split(',')))
+    self.osm_waze_custom_spdlimit_t = list(map(int, self._settings_reader.get("OSMCustomSpeedLimitT", encoding="utf8").split(',')))
 
     self.pause_spdlimit_push = False
     self.pause_spdlimit_push_cnt = 0
@@ -365,26 +366,26 @@ class Controls:
 
     self.second += DT_CTRL
     if self.second > 1.0:
-      self.map_enabled = Params().get_bool("OpkrMapEnable")
-      self.live_sr = Params().get_bool("OpkrLiveSteerRatio")
-      self.live_sr_percent = int(Params().get("LiveSteerRatioPercent", encoding="utf8"))
+      self.map_enabled = self._settings_reader.get_bool("OpkrMapEnable")
+      self.live_sr = self._settings_reader.get_bool("OpkrLiveSteerRatio")
+      self.live_sr_percent = int(self._settings_reader.get("LiveSteerRatioPercent", encoding="utf8"))
       # E2ELongAlert
-      if Params().get_bool("E2ELong") and self.e2e_long_alert_prev:
+      if self._settings_reader.get_bool("E2ELong") and self.e2e_long_alert_prev:
         self.events.add(EventName.e2eLongAlert)
         self.e2e_long_alert_prev = not self.e2e_long_alert_prev
-      elif not Params().get_bool("E2ELong"):
+      elif not self._settings_reader.get_bool("E2ELong"):
         self.e2e_long_alert_prev = True
       # UnSleep Mode Alert
-      if Params().get_bool("OpkrMonitoringMode") and self.unsleep_mode_alert_prev:
+      if self._settings_reader.get_bool("OpkrMonitoringMode") and self.unsleep_mode_alert_prev:
         self.events.add(EventName.unSleepMode)
         self.unsleep_mode_alert_prev = not self.unsleep_mode_alert_prev
-      elif not Params().get_bool("OpkrMonitoringMode"):
+      elif not self._settings_reader.get_bool("OpkrMonitoringMode"):
         self.unsleep_mode_alert_prev = True
       # DoNotDisturb Mode Alert
-      if Params().get("CommaStockUI", encoding="utf8") == "2" and self.donotdisturb_mode_alert_prev:
+      if self._settings_reader.get("CommaStockUI", encoding="utf8") == "2" and self.donotdisturb_mode_alert_prev:
         self.events.add(EventName.doNotDisturb)
         self.donotdisturb_mode_alert_prev = not self.donotdisturb_mode_alert_prev
-      elif not Params().get("CommaStockUI", encoding="utf8") == "2":
+      elif not self._settings_reader.get("CommaStockUI", encoding="utf8") == "2":
         self.donotdisturb_mode_alert_prev = True
       self.second = 0.0
 
