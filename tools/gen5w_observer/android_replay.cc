@@ -1,6 +1,8 @@
 // Offline ONNX Runtime CPU check. File inputs only; no vehicle or network APIs.
 #include <onnxruntime_cxx_api.h>
 #include <cstring>
+#include <algorithm>
+#include <string>
 #include <chrono>
 #include <cmath>
 #include <fstream>
@@ -8,9 +10,23 @@
 #include <stdexcept>
 #include <vector>
 
+long memoryKb(const char* key) {
+  std::ifstream status("/proc/self/status");
+  std::string name;
+  while (status >> name) {
+    if (name == key) {
+      long value = -1;
+      status >> value;
+      return value;
+    }
+    std::getline(status, name);
+  }
+  return -1;
+}
+
 int main(int argc, char** argv) try {
-  if (argc != 4 && argc != 5) throw std::runtime_error("model input.raw output.f32 [threads]");
-  int threads = argc == 5 ? std::stoi(argv[4]) : 2;
+  if (argc < 4 || argc > 6) throw std::runtime_error("model input.raw output.f32 [threads] [compact]");
+  int threads = argc >= 5 ? std::stoi(argv[4]) : 2;
   if (threads < 1 || threads > 4) throw std::runtime_error("threads");
   std::ifstream input(argv[2], std::ios::binary);
   std::ofstream output(argv[3], std::ios::binary);
@@ -18,6 +34,10 @@ int main(int argc, char** argv) try {
   Ort::Env env(ORT_LOGGING_LEVEL_ERROR, "offline");
   Ort::SessionOptions opts;
   opts.SetIntraOpNumThreads(threads);
+  if (argc==6) {
+    if (std::string(argv[5])!="compact") throw std::runtime_error("mode");
+    opts.DisableCpuMemArena();
+  }
   Ort::Session session(env, argv[1], opts);
   Ort::AllocatorWithDefaultOptions alloc;
   const char* names[] = {"new_img","desire","traffic_convention","action_t","state_img_q","state_desire_q","state_feat_q"};
@@ -65,6 +85,7 @@ int main(int argc, char** argv) try {
     std::cout << "threads=" << threads << " first_ms=" << times[0] << " median_ms=" << times[times.size()/2]
               << " p95_ms=" << times[size_t(std::ceil(.95*(times.size()-1)))] << " ";
   }
+  std::cout << "peak_kb=" << memoryKb("VmHWM:") << " rss_kb=" << memoryKb("VmRSS:") << " ";
   std::cout << "frames=" << count << " mean_ms=" << ms/count << std::endl;
   return 0;
 } catch (const std::exception& e) {

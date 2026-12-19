@@ -18,6 +18,16 @@ MODELS = {"latest.onnx": "586696c9557db8523c1bf47d21e6dcb6bfd7a6076eab39e550dbaa
           "dense.onnx": "f6cfd6973172f3ef9642427dd7ccebc1af9d20859980d9ca4bbf64af8609b616"}
 
 
+def views(buf):
+  y, u, v = np.split(np.frombuffer(buf, np.uint8), [524288, 655360])
+  planes = y.reshape(512, 1024), u.reshape(256, 512), v.reshape(256, 512)
+  narrow = [p[h//4:3*h//4, w//4:3*w//4] for p in planes for h, w in [p.shape]]
+  wide = [p.reshape(p.shape[0]//2, 2, p.shape[1]//2, 2).mean((1, 3), dtype=np.float32).astype(np.uint8)
+          for p in planes]
+  return np.stack([np.stack([a[::2, ::2], a[1::2, ::2], a[::2, 1::2], a[1::2, 1::2], b, c])
+                  for a, b, c in (narrow, wide)])
+
+
 def frames(path, limit=None, start=0, native=False):
   cmd = ["ffmpeg", "-v", "error", "-i", str(path), "-vf",
          "fps=20,crop=1280:640,scale=1024:512", "-pix_fmt", "yuv420p", "-f", "rawvideo", "-"]
@@ -31,13 +41,7 @@ def frames(path, limit=None, start=0, native=False):
       buf = proc.stdout.read(1024*512*3//2)
       if not buf:
         break
-      y, u, v = np.split(np.frombuffer(buf, np.uint8), [524288, 655360])
-      planes = y.reshape(512, 1024), u.reshape(256, 512), v.reshape(256, 512)
-      narrow = [p[h//4:3*h//4, w//4:3*w//4] for p in planes for h, w in [p.shape]]
-      wide = [p.reshape(p.shape[0]//2, 2, p.shape[1]//2, 2).mean((1, 3), dtype=np.float32).astype(np.uint8)
-              for p in planes]
-      yield np.stack([np.stack([a[::2, ::2], a[1::2, ::2], a[::2, 1::2], a[1::2, 1::2], b, c])
-                      for a, b, c in (narrow, wide)])
+      yield views(buf)
     if proc.wait():
       raise RuntimeError(path)
 

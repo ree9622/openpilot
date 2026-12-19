@@ -20,15 +20,17 @@ def collect(root):
       raise ValueError(name)
   with ThreadPoolExecutor(2) as pool:
     for name, start in CASES:
-      rows = []
+      rows, raw = [], []
       for model in models:
         model.reset()
       for image in frames(root/name, 128, start, native=True):
         common = list(pool.map(lambda model: model.step(image), models))
         rows.append(common)
+        raw.append([m.last.copy() for m in models])
       if len(rows)!=128:
         raise ValueError("clip length")
       data = np.asarray(rows)
+      np.savez(root/(name+str(start)+".npz"), c2=np.stack([x[0] for x in raw]), latest=np.stack([x[1] for x in raw]))
       np.save(root/(name+str(start)+".npy"), data)
       print(name, start, np.round(data.mean(axis=0)[:,1:5],2), flush=True)
 
