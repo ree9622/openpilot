@@ -25,8 +25,9 @@ SCONS_TIMING_PREFIX = b"Command execution time: "
 PREBUILT = os.path.exists(os.path.join(BASEDIR, 'prebuilt'))
 
 
-def scons_command():
-  jobs = max(1, (os.cpu_count() or 2) - 1)
+def scons_command(jobs=None):
+  if jobs is None:
+    jobs = max(1, (os.cpu_count() or 2) - 1)
   return ["scons", f"-j{jobs}", "--cache-populate"]
 
 
@@ -95,9 +96,26 @@ def plan_build(command, env):
 
 
 def build(spinner: Spinner, dirty: bool = False, show_build_file: bool = False) -> None:
+  jobs = max(1, (os.cpu_count() or 2) - 1)
+  while True:
+    retry = _build_once(spinner, show_build_file, jobs)
+    if not retry:
+      return
+    jobs = max(1, jobs // 2)
+    print(f"Compiler ran out of memory, retrying with {jobs} job(s)", flush=True)
+
+
+def compiler_oom(line):
+  return any(marker in line.lower() for marker in (
+    b"out of memory", b"cannot allocate memory", b"virtual memory exhausted",
+    b"killed signal terminated program cc1", b"unable to execute command: killed",
+  ))
+
+
+def _build_once(spinner, show_build_file, jobs):
   env = dict(os.environ, PWD=BASEDIR, PYTHONUNBUFFERED="1")
   env.pop("SCONS_PROGRESS", None)
-  command = scons_command() + ["--debug=time"]
+  command = scons_command(jobs) + ["--debug=time"]
   if show_build_file:
     spinner.update("build-time: 0")
   planned = plan_build(command, env)
@@ -119,6 +137,7 @@ def build(spinner: Spinner, dirty: bool = False, show_build_file: bool = False) 
   assert scons.stdout is not None
 
   errors = []
+  memory_failure = False
   completed = {}
   progress = 0
   for raw_line in scons.stdout:
@@ -148,23 +167,16 @@ def build(spinner: Spinner, dirty: bool = False, show_build_file: bool = False) 
         spinner.update(line.decode("utf8", "replace"))
     elif line:
       decoded = line.decode("utf8", "replace")
-      if b"error: " in line or b"not found, needed by target" in line:
+      oom = compiler_oom(line)
+      memory_failure |= oom
+      if oom or b"error: " in line or b"not found, needed by target" in line:
         errors.append(decoded)
       print(decoded, flush=True)
 
   if scons.wait() != 0:
 
-    # if retry and (not dirty):  # I want to check what errors are immediately.
-    #   if not os.getenv("CI"):
-    #     print("scons build failed, cleaning in")
-    #     for i in range(3, -1, -1):
-    #       print("....%d" % i)
-    #       time.sleep(1)
-    #     subprocess.check_call(["scons", "-c"], cwd=BASEDIR, env=env)
-    #   else:
-    #     print("scons build failed after retry")
-    #     sys.exit(1)
-    # else:
+    if EON and jobs > 1 and memory_failure:
+      return True
 
     # Build failed log errors
     error_s = "\n".join(errors)

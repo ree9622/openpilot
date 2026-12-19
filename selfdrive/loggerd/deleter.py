@@ -20,22 +20,22 @@ def deleter_thread(exit_event):
     if out_of_percent or out_of_bytes:
       # remove the earliest directory we can
       dirs = sorted(listdir_by_creation(ROOT), key=lambda x: x in DELETE_LAST)
+      removed = False
       for delete_dir in dirs:
         delete_path = os.path.join(ROOT, delete_dir)
 
-        if any(name.endswith(".lock") for name in os.listdir(delete_path)):
-          continue
-
         try:
+          if not os.path.isdir(delete_path) or os.path.islink(delete_path):
+            continue
+          if any(name.endswith(".lock") for name in os.listdir(delete_path)):
+            continue
           cloudlog.info(f"deleting {delete_path}")
-          if os.path.isfile(delete_path):
-            os.remove(delete_path)
-          else:
-            shutil.rmtree(delete_path)
+          shutil.rmtree(delete_path)
+          removed = True
           break
         except OSError:
           cloudlog.exception(f"issue deleting {delete_path}")
-      exit_event.wait(.1)
+      exit_event.wait(.1 if removed else 5)
     else:
       exit_event.wait(30)
 

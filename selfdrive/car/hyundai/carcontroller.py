@@ -50,6 +50,12 @@ def process_hud_alert(enabled, fingerprint, visual_alert, left_lane,
   return sys_warning, sys_state, left_lane_warning, right_lane_warning
 
 
+def has_plan_sample(sm, plan):
+  # Startup, an expired plan or a partial frame must not supply synthetic distances.
+  return (sm.alive['longitudinalPlan'] and sm.valid['longitudinalPlan'] and
+          len(plan.e2eX) > 12 and len(plan.stopLine) > 12)
+
+
 class CarController():
   def __init__(self, dbc_name, CP, VM):
     self.CP = CP
@@ -286,6 +292,8 @@ class CarController():
       self.model_speed = path_plan.modelSpeed
 
     self.sm.update(0)
+    plan = self.sm['longitudinalPlan']
+    plan_ready = has_plan_sample(self.sm, plan)
     self.dRel = self.sm['radarState'].leadOne.dRel #EON Lead
     self.vRel = self.sm['radarState'].leadOne.vRel #EON Lead
     self.yRel = self.sm['radarState'].leadOne.yRel #EON Lead
@@ -588,7 +596,7 @@ class CarController():
       if not self.cruise_gap_adjusting:
         if not self.gap_by_spd_on or not self.gap_by_spd_on_sw_trg:
           if 0 < CS.lead_distance <= 149 and CS.lead_objspd < 0 and self.try_early_stop and CS.cruiseGapSet != 4.0 and CS.clu_Vanz > 30 and \
-           0 < self.sm['longitudinalPlan'].e2eX[12] < 120 and (self.sm['longitudinalPlan'].stopLine[12] < 100 or CS.lead_objspd < -4):
+           plan_ready and 0 < plan.e2eX[12] < 120 and (plan.stopLine[12] < 100 or CS.lead_objspd < -4):
             if not self.try_early_stop_retrieve:
               self.try_early_stop_org_gap = CS.cruiseGapSet
             self.try_early_stop_retrieve = True
@@ -613,7 +621,7 @@ class CarController():
                 self.switch_timer = randint(30, 36)
           elif 0 < CS.lead_distance <= 149 and not self.cruise_gap_set_init and self.try_early_stop and self.try_early_stop_retrieve and \
            CS.cruiseGapSet != self.try_early_stop_org_gap and \
-           (CS.clu_Vanz <= 20 or (CS.lead_objspd >= 0 and self.sm['longitudinalPlan'].e2eX[12] > 50 and self.sm['longitudinalPlan'].stopLine[12] > 100 and CS.clu_Vanz > 20)):
+           (CS.clu_Vanz <= 20 or (CS.lead_objspd >= 0 and plan_ready and plan.e2eX[12] > 50 and plan.stopLine[12] > 100 and CS.clu_Vanz > 20)):
             if self.switch_timer > 0:
               self.switch_timer -= 1
             else:
@@ -629,7 +637,7 @@ class CarController():
             self.resume_cnt = 0
         elif self.gap_by_spd_on and self.gap_by_spd_on_sw_trg:
           if 0 < CS.lead_distance <= 149 and CS.lead_objspd < 0 and self.try_early_stop and CS.cruiseGapSet != 4.0 and CS.clu_Vanz > 30 and \
-           0 < self.sm['longitudinalPlan'].e2eX[12] < 120 and (self.sm['longitudinalPlan'].stopLine[12] < 100 or CS.lead_objspd < -4):
+           plan_ready and 0 < plan.e2eX[12] < 120 and (plan.stopLine[12] < 100 or CS.lead_objspd < -4):
             if not self.try_early_stop_retrieve:
               self.try_early_stop_org_gap = CS.cruiseGapSet
             self.try_early_stop_retrieve = True
@@ -713,7 +721,7 @@ class CarController():
             self.gap_by_spd_gap4 = False
           elif 0 < CS.lead_distance <= 149 and not self.cruise_gap_set_init and self.try_early_stop and self.try_early_stop_retrieve and \
            CS.cruiseGapSet != self.try_early_stop_org_gap and \
-           (CS.clu_Vanz <= 20 or (CS.lead_objspd >= 0 and self.sm['longitudinalPlan'].e2eX[12] > 50 and self.sm['longitudinalPlan'].stopLine[12] > 100 and CS.clu_Vanz > 20)):
+           (CS.clu_Vanz <= 20 or (CS.lead_objspd >= 0 and plan_ready and plan.e2eX[12] > 50 and plan.stopLine[12] > 100 and CS.clu_Vanz > 20)):
             if self.switch_timer > 0:
               self.switch_timer -= 1
             else:
@@ -732,7 +740,7 @@ class CarController():
             self.gap_by_spd_gap4 = False
           elif 0 < CS.lead_distance <= 149 and not self.cruise_gap_set_init and self.try_early_stop and self.try_early_stop_retrieve and \
            CS.cruiseGapSet == self.try_early_stop_org_gap and \
-           (CS.clu_Vanz <= 20 or (CS.lead_objspd >= 0 and self.sm['longitudinalPlan'].e2eX[12] > 50 and self.sm['longitudinalPlan'].stopLine[12] > 100 and CS.clu_Vanz > 20)):
+           (CS.clu_Vanz <= 20 or (CS.lead_objspd >= 0 and plan_ready and plan.e2eX[12] > 50 and plan.stopLine[12] > 100 and CS.clu_Vanz > 20)):
             self.try_early_stop_retrieve = False
             self.gap_by_spd_gap1 = False
             self.gap_by_spd_gap2 = False
@@ -815,12 +823,12 @@ class CarController():
             self.e2e_standstill_stat = False
             self.e2e_standstill_timer = 0
             self.e2e_standstill_timer_buf = 0
-          elif self.e2e_standstill_stat and self.sm['longitudinalPlan'].e2eX[12] > 30 and self.sm['longitudinalPlan'].stopLine[12] < 10 and CS.clu_Vanz == 0:
+          elif self.e2e_standstill_stat and plan_ready and plan.e2eX[12] > 30 and plan.stopLine[12] < 10 and CS.clu_Vanz == 0:
             self.e2e_standstill = True
             self.e2e_standstill_stat = False
             self.e2e_standstill_timer = 0
             self.e2e_standstill_timer_buf += 300
-          elif 0 < self.sm['longitudinalPlan'].e2eX[12] < 10 and self.sm['longitudinalPlan'].stopLine[12] < 10 and CS.clu_Vanz == 0:
+          elif plan_ready and 0 < plan.e2eX[12] < 10 and plan.stopLine[12] < 10 and CS.clu_Vanz == 0:
             self.e2e_standstill_timer += 1
             if self.e2e_standstill_timer > (300 + self.e2e_standstill_timer_buf):
               self.e2e_standstill_timer = 101

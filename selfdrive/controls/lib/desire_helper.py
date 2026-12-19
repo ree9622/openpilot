@@ -50,17 +50,18 @@ class DesireHelper:
     self.prev_one_blinker = False
     self.desire = log.LateralPlan.Desire.none
 
-    self.lane_change_delay = int(Params().get("OpkrAutoLaneChangeDelay", encoding="utf8"))
+    self._settings_reader = Params()
+    self.lane_change_delay = int(self._settings_reader.get("OpkrAutoLaneChangeDelay", encoding="utf8"))
     self.lane_change_auto_delay = 0.0 if self.lane_change_delay == 0 else 0.2 if self.lane_change_delay == 1 else 0.5 if self.lane_change_delay == 2 \
      else 1.0 if self.lane_change_delay == 3 else 1.5 if self.lane_change_delay == 4 else 2.0
 
     self.lane_change_wait_timer = 0.0
 
-    self.lane_change_adjust = [float(Decimal(Params().get("LCTimingFactor30", encoding="utf8")) * Decimal('0.01')), float(Decimal(Params().get("LCTimingFactor60", encoding="utf8")) * Decimal('0.01')),
-     float(Decimal(Params().get("LCTimingFactor80", encoding="utf8")) * Decimal('0.01')), float(Decimal(Params().get("LCTimingFactor110", encoding="utf8")) * Decimal('0.01'))]
+    self.lane_change_adjust = [float(Decimal(self._settings_reader.get("LCTimingFactor30", encoding="utf8")) * Decimal('0.01')), float(Decimal(self._settings_reader.get("LCTimingFactor60", encoding="utf8")) * Decimal('0.01')),
+     float(Decimal(self._settings_reader.get("LCTimingFactor80", encoding="utf8")) * Decimal('0.01')), float(Decimal(self._settings_reader.get("LCTimingFactor110", encoding="utf8")) * Decimal('0.01'))]
     self.lane_change_adjust_vel = [30*CV.KPH_TO_MS, 60*CV.KPH_TO_MS, 80*CV.KPH_TO_MS, 110*CV.KPH_TO_MS]
     self.lane_change_adjust_new = 2
-    self.lane_change_adjust_enable = Params().get_bool("LCTimingFactorEnable")
+    self.lane_change_adjust_enable = self._settings_reader.get_bool("LCTimingFactorEnable")
 
     self.output_scale = 0.0
     self.ready_to_change = False

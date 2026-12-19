@@ -187,6 +187,12 @@ def record_phone(address, output):
       peer.close()
 
 
+def fresh_location(sm, name, now):
+  # rcv_time is refreshed on dequeue, even for data queued during an idle wait.
+  return (sm.valid[name] and 0 < sm.rcv_time[name] and 0 <= now - sm.rcv_time[name] < 2 and
+          0 < sm.logMonoTime[name] and 0 <= now - sm.logMonoTime[name] / 1e9 < 2)
+
+
 def main():
   import cereal.messaging as messaging
   from common.clock import sec_since_boot
@@ -213,12 +219,17 @@ def main():
       except (OSError, ValueError, RecursionError):
         grid, file_version = {}, None
 
+    # Preserve the one clearing message after a file disappears. An empty
+    # database cannot produce alerts until the existing five-second rescan.
+    if not grid and previous == EMPTY:
+      time.sleep(max(0.0, next_check - sec_since_boot()))
+      continue
     sm.update(0)
     now = sec_since_boot()
     name = "gpsLocationExternal"
     gps = sm[name]
     alert = EMPTY
-    if grid and sm.valid[name] and 0 < sm.rcv_time[name] and 0 <= now - sm.rcv_time[name] < 2 and gps.flags & 1:
+    if grid and fresh_location(sm, name, now) and gps.flags & 1:
       alert = nearby(grid, gps.latitude, gps.longitude, gps.bearingDeg, gps.accuracy, gps.speed)
     if alert != EMPTY or alert != previous:
       msg = messaging.new_message("naviSafetySupplement")
