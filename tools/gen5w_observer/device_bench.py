@@ -1,4 +1,6 @@
 """Host-side, file-only Android diagnostics. No installation or vehicle interface."""
+import csv
+import statistics
 import hashlib
 import json
 import math
@@ -17,6 +19,7 @@ ROOT = Path(__file__).resolve().parent
 CASES = {"original": "ort latest.onnx input.raw result.bin 2",
          "optimized": "ort fp.onnx input.raw result.bin 2",
          "compact": "ort fp.onnx input.raw result.bin 3 compact",
+         "paired": "paired input.raw result.bin",
          "split_cpu": "hybrid cpu input.raw result.bin",
          "split_gpu": "hybrid cl input.raw result.bin"}
 
@@ -24,7 +27,7 @@ CASES = {"original": "ort latest.onnx input.raw result.bin 2",
 def verify_files(root):
   manifest = json.loads((root/"manifest.json").read_text())
   required = {"input.raw","latest.ref","latest.onnx","fp.onnx","policy.onnx","vision.mnn",
-              "ort","hybrid","libMNN.so","libMNN_CL.so","libonnxruntime.so","libc++_shared.so"}
+              "paired","c2.onnx","ort","hybrid","libMNN.so","libMNN_CL.so","libonnxruntime.so","libc++_shared.so"}
   if set(manifest) != required:
     raise ValueError("Unexpected file set")
   for name, digest in manifest.items():
@@ -43,6 +46,32 @@ def compare(reference, output):
     return values
   a,b = read(reference),read(output)
   return math.sqrt(sum((x-y)**2 for x,y in zip(a,b))/sum(x*x for x in a))
+
+
+PAIR_HEADER = ("frame,source_ms,c2_start_ms,c2_end_ms,new_start_ms,new_end_ms,overlap_ms,pair_ms").split(",")
+PAIR_HEADER += [p+"_"+s for p in ("c2","new") for s in ("outer_left","left","right","outer_right","lead0","lead2","lead4")]
+
+
+def pair_summary(path):
+  with path.open(newline="") as f:
+    reader=csv.reader(f)
+    if next(reader,None)!=PAIR_HEADER:
+      raise ValueError("Invalid paired columns")
+    rows=[list(map(float,r)) for r in reader]
+  if len(rows)!=32:
+    raise ValueError("Incomplete paired output")
+  for i,r in enumerate(rows):
+    if len(r)!=22 or not all(map(math.isfinite,r)) or r[:2]!=[i,i*50] or any(not 0<=p<=1 for p in r[8:]):
+      raise ValueError("Invalid paired output")
+    a,b,c,d,overlap,total=r[2:8]
+    if not (0<=a<b<=total and 0<=c<d<=total and
+            math.isclose(overlap,max(0,min(b,d)-max(a,c)),abs_tol=0.01,rel_tol=0.0001)):
+      raise ValueError("Invalid paired timing")
+  count=sum(r[6]>0 for r in rows)
+  times=sorted(r[7] for r in rows[1:])
+  return dict(status="measured" if count==32 else "review",frames=32,overlap_frames=count,
+              first_ms=rows[0][7],median_ms=statistics.median(times),p95_ms=times[29],
+              over_50_ms=sum(r[7]>50 for r in rows))
 
 
 def guard(info):
@@ -99,13 +128,20 @@ class Device:
     if not text.endswith("FINISHED") or re.search(r"error:|enqueue .*error|failed to",text,re.I):
       raise RuntimeError("실행 실패 또는 장치 미지원")
     stats = {k:float(v) for k,v in re.findall(r"(backend|ops|frames|peak_kb|rss_kb|mean_ms|median_ms|p95_ms|first_ms)=([0-9.]+)",text)}
-    if stats.get("frames")!=32 or not stats.get("median_ms") or not stats.get("p95_ms"):
+    if stats.get("frames")!=32 or (name!="paired" and (not stats.get("median_ms") or not stats.get("p95_ms"))):
       raise ValueError("Missing metrics")
     if name=="split_gpu" and (stats.get("backend")!=3 or not stats.get("ops")):
       raise ValueError("OpenCL not confirmed")
     with tempfile.TemporaryDirectory() as tmp:
       out = Path(tmp)/"result.bin"
       self.call("pull",self.folder+"/result.bin",str(out))
+      if name=="paired":
+        stats=pair_summary(out)
+        dest=reference.parent/("pairs-"+secrets.token_hex(8)+".csv")
+        with dest.open("xb") as f:
+          f.write(out.read_bytes())
+        stats["csv"]=dest.name
+        return stats
       stats["relative_l2"] = compare(reference,out)
     stats["status"] = "review" if stats["relative_l2"]>.01 else "measured"
     return stats
@@ -131,12 +167,17 @@ def main():
       raise ValueError("연결 승인된 콤마 2 한 대만 연결해 주세요.")
     device = Device(adb,active[0][0])
     files = verify_files(ROOT)
+    paired_only=sys.argv[1:]==["--paired"]
+    if sys.argv[1:] and not paired_only:
+      raise ValueError("Unexpected arguments")
+    if paired_only:
+      files=["input.raw","fp.onnx","c2.onnx","paired","libonnxruntime.so"]
     report["before"] = device.status()
     guard(report["before"])
     report["temp"] = device.folder
     try:
       device.upload(ROOT,files)
-      for name in CASES:
+      for name in (["paired"] if paired_only else CASES):
         guard(device.status())
         try:
           row=device.execute(name,ROOT/"latest.ref")

@@ -14,7 +14,8 @@ def build(lab, target):
   m=lab/"mnn"
   arm=next(m.glob("mnn_*_android_*/arm64-v8a"))
   target.mkdir()
-  mapping={"ort":lab/"bench23-arm64-v8a","hybrid":m/"replay-mnn",
+  mapping={"ort":lab/"mem23-arm64-v8a","paired":lab/"pair23-arm64-v8a",
+           "c2.onnx":src.parents[1]/"selfdrive/modeld/models/supercombo.onnx","hybrid":m/"replay-mnn",
            "libonnxruntime.so":lab/"ort20/jni/arm64-v8a/libonnxruntime.so",
            **{n:arm/n for n in ("libMNN_CL.so","libMNN.so","libc++_shared.so")},
            **{n:lab/n for n in ("input.raw","latest.ref","latest.onnx")},
@@ -30,6 +31,7 @@ def build(lab, target):
   for name in ("MNN-LICENSE.txt","ORT-LICENSE.txt","ORT-NOTICES.txt","OPENPILOT-LICENSE.txt","NDK-NOTICE.txt"):
     shutil.copyfile(m/name,target/name)
   (target/"START.cmd").write_bytes(b'@echo off\r\ncd /d "%~dp0"\r\npython -X utf8 device_bench.py\r\npause\r\n')
+  (target/"PAIRED.cmd").write_bytes((target/"START.cmd").read_bytes().replace(b"bench.py",b"bench.py --paired"))
   with zipfile.ZipFile(target.with_suffix(".zip"),"x",compression=zipfile.ZIP_DEFLATED,compresslevel=2) as z:
     for path in target.iterdir():
       z.write(path,path.name)
