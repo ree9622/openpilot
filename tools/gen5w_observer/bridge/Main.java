@@ -19,9 +19,17 @@ public final class Main extends Activity {
   private final android.os.Handler ui=new android.os.Handler();
   private final Runnable timeout=new Runnable(){public void run(){stop("30분 진단 종료");}};
 
+  static final int BG=0xff0b1827, WHITE=0xfff4f8ff, ACCENT=0xff75e6d3;
+  static void style(Button b,int color){
+    b.setTextColor(WHITE);b.setBackgroundColor(color);b.setTextSize(18);
+    b.setPadding(15,10,15,10);
+    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+    lp.setMargins(0,6,0,6);
+    b.setLayoutParams(lp);
+  }
   TextView line(LinearLayout panel,String text,int size){
     TextView t=new TextView(this);
-    t.setText(text);t.setTextSize(size);t.setPadding(6,8,6,8);panel.addView(t);
+    t.setTextColor(WHITE);t.setBackgroundColor(BG);t.setText(text);t.setTextSize(size);t.setPadding(6,8,6,8);panel.addView(t);
     return t;
   }
 
@@ -31,12 +39,20 @@ public final class Main extends Activity {
     LinearLayout panel=new LinearLayout(this);
     panel.setOrientation(LinearLayout.VERTICAL);
     panel.setPadding(28,15,28,15);
-    scroll.addView(panel);
-    line(panel,"콤마 내비 연결    /    정차 진단",26);
+    scroll.setBackgroundColor(BG);panel.setBackgroundColor(BG);scroll.addView(panel);
+    line(panel,"콤마 내비 연결    /    정차 진단   1.1",26);
     line(panel,"수신기와 같은 무선망에서 연결 파일을 준비하세요.\n차량 제어 없음  ·  화면을 벗어나면 종료",17);
+    Button wifi=new Button(this);
+    style(wifi,0xff14568b);
+    wifi.setText("와이파이 검색  ·  핫스팟 직접 연결");
+    wifi.setOnClickListener(new View.OnClickListener(){public void onClick(View v){
+      startActivity(new android.content.Intent(Main.this,Wifi.class));
+    }});
+    panel.addView(wifi);
     getExternalFilesDir(null);
     status=line(panel,"대기 중",19);
-    button=new Button(this);
+    status.setTextColor(ACCENT);
+    button=new Button(this);style(button,0xff146459);
     button.setText("연결 확인 및 관측 시작");
     panel.addView(button);
     button.setOnClickListener(new View.OnClickListener(){public void onClick(View v){
