@@ -1,0 +1,12 @@
+[nemesis]
+version=1.0
+id=c2nav.record
+name=K5 Nav Recorder
+type=application
+package-version=1.0
+short-desc=Launch once while parked. Records numeric navigation events to USB for 30 min.
+
+[app.0]
+kind=sh
+path=record.sh
+uid=system
