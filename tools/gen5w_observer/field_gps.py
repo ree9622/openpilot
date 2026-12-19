@@ -106,16 +106,16 @@ def source():
   return read
 
 
-def record(index, read, emit, seconds, poll=None):
+def record(index, read, emit, seconds, poll=None, stopped=None):
   counts = Counter()
   start = time.monotonic()
   next_tick = start
-  while time.monotonic()-start < seconds:
+  while time.monotonic()-start < seconds and not (stopped and stopped()):
     now = time.monotonic()
     if poll:
       for turn in poll():
         emit(dict(turn=turn, elapsed_ms=int((now-start)*1000)))
-        counts["connected" if turn["maneuver"] == "connected" else "turns"] += 1
+        counts[turn["maneuver"] if turn["maneuver"] in ("connected","factory") else "turns"] += 1
     if now >= next_tick:
       result = index.lookup(read())
       counts[result["status"]] += 1

@@ -3,7 +3,7 @@ version=1.0
 id=c2nav.observer
 name=Comma Nav Observer
 types=application
-package-version=1.3
+package-version=1.4
 short-desc=Paired navigation diagnostics
 
 [app.0]

@@ -30,7 +30,13 @@ def pack(folder, address, once=None):
   hashes = json.loads((folder/"checksums.json").read_text(encoding="ascii"))
   with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
     for name in FILES:
-      data = (folder/name).read_bytes()
+      if name=="field.db" and (folder/"catalog.json").exists():
+        from auto_update import current
+        meta, source = current(folder)
+        hashes[name]=meta["sha"]
+        data=source.read_bytes()
+      else:
+        data = (folder/name).read_bytes()
       if hashes[name] != hashlib.sha256(data).hexdigest():
         raise ValueError("package checksum error: "+name)
       archive.writestr(name, data)
@@ -52,7 +58,7 @@ def remote(address, key, port, command, data=None, timeout=35):
                         check=True, timeout=timeout).stdout
 
 
-def launch_nav(host, tag, once, seconds):
+def launch_nav(host, tag, once, seconds, register=False):
   host = local_ip(host)
   if ipaddress.ip_address(host).is_loopback or not re.fullmatch("[0-9a-f]{32}", tag):
     raise ValueError("invalid target")
@@ -61,8 +67,8 @@ def launch_nav(host, tag, once, seconds):
   def shell(command, data=None):
     return subprocess.run([adb, "-s", host+":5555", "shell", "-T", command],
                           input=data, stdout=subprocess.PIPE, check=True, timeout=15).stdout
-  if not re.search(rb"versionCode=4\b", shell("dumpsys package io.c2nav.observer")):
-    raise ValueError("missing bridge 1.3")
+  if not re.search(rb"versionCode=5\b" if register else rb"versionCode=[45]\b", shell("dumpsys package io.c2nav.observer")):
+    raise ValueError("missing compatible bridge")
   folder = "/sdcard/Android/data/io.c2nav.observer/files"
   target = folder+"/once-"+tag+".txt"
   shell("mkdir -p "+folder+" && test ! -e "+target)
@@ -71,7 +77,7 @@ def launch_nav(host, tag, once, seconds):
     file.write_bytes(once)
     subprocess.run([adb, "-s", host+":5555", "push", str(file), target],
                    check=True, stdout=subprocess.PIPE, timeout=15)
-  answer = shell("am start -W -n 'io.c2nav.observer/.Main$Paired' --es c2session "+tag+" --ei seconds "+str(int(seconds)))
+  answer = shell("am start -W -n 'io.c2nav.observer/.Main$Paired' --es c2session "+tag+" --ei seconds "+str(int(seconds))+(" --ez register true" if register else ""))
   if b"Status: ok" not in answer:
     raise ValueError("launch not confirmed")
 
@@ -131,6 +137,8 @@ def runner(address, key, port, seconds, dest, resume=None, nav=None):
   out = dest/("result-"+tag+".jsonl")
   with out.open("xb") as f:
     f.write(raw)
+  from drive_report import write_report
+  write_report(out)
   print(out, result["summary"])
   if nav:
     print("네메시스 연결 확인" if result["summary"].get("connected") else "네메시스 연결 미확인")

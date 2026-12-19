@@ -44,10 +44,10 @@ public class Main extends Activity {
     panel.setOrientation(LinearLayout.VERTICAL);
     panel.setPadding(28,15,28,15);
     scroll.setBackgroundColor(BG);panel.setBackgroundColor(BG);scroll.addView(panel);
-    line(panel,"콤마 내비 연결    /    정차 진단   1.3",26);
+    line(panel,"콤마 내비 연결    /    정차 진단   1.4",26);
     line(panel,this instanceof Paired ?
       "연동 진단  ·  화면을 바꿔도 지정 시간까지 진행합니다.\n종료 버튼 또는 뒤로 가기로 중지하세요." :
-      "수신기와 같은 무선망에서 연결 파일을 준비하세요.\n차량 제어 없음  ·  화면을 벗어나면 종료",17);
+      "등록 후 같은 무선망에서 아래 직접 연결을 누르세요.\n수동 연결만 화면을 벗어나면 종료됩니다.",17);
     Button wifi=new Button(this);
     style(wifi,0xff14568b);
     wifi.setText("와이파이 검색  ·  핫스팟 직접 연결");
@@ -71,6 +71,18 @@ public class Main extends Activity {
       ui.postDelayed(timeout,duration);
       active.start();
     }});
+    Button direct=new Button(this);style(direct,0xff04765a);
+    direct.setText("등록된 콤마와 직접 연결  ·  화면 전환 후에도 15분 기록");
+    direct.setOnClickListener(new View.OnClickListener(){public void onClick(View v){
+      if(active!=null)return;
+      pending="direct";paired=true;duration=900000;
+      button.performClick();
+    }});
+    panel.addView(direct);
+    if(new File(getFilesDir(),"direct.txt").isFile()){
+      panel.removeView(direct);
+      panel.addView(direct,panel.indexOfChild(button));
+    }
     setContentView(scroll);
     String id=getIntent().getStringExtra("c2session");
     if(this instanceof Paired && bundle==null && id!=null && id.matches("[a-f0-9]{32}")){
@@ -114,19 +126,53 @@ public class Main extends Activity {
     if(!MessageDigest.isEqual(mac.doFinal(hello),received))throw new IOException();
   }
 
+  static String hex(byte[] bytes){
+    StringBuilder out=new StringBuilder();
+    for(byte b:bytes)out.append(String.format(java.util.Locale.US,"%02x",b&255));
+    return out.toString();
+  }
+
+  static String discover(DatagramSocket socket, Mac mac, String host) throws Exception {
+    byte[] nonce=new byte[16];
+    new java.security.SecureRandom().nextBytes(nonce);
+    String n=hex(nonce);
+    byte[] request=NavProbe.sign(mac,"find "+n);
+    socket.setBroadcast(true);
+    socket.setSoTimeout(1300);
+    for(int i=0;i<4;i++){
+      InetAddress dest=InetAddress.getByName(i==0?host:"255.255.255.255");
+      socket.send(new DatagramPacket(request,request.length,dest,39743));
+      DatagramPacket reply=new DatagramPacket(new byte[104],104);
+      try{socket.receive(reply);}catch(SocketTimeoutException ignored){continue;}
+      if(reply.getLength()!=103 || reply.getPort()!=39743)continue;
+      String body=new String(reply.getData(),0,71,"US-ASCII");
+      if(!body.startsWith("offer "+n+" ") ||
+         !MessageDigest.isEqual(NavProbe.sign(mac,body),java.util.Arrays.copyOf(reply.getData(),103)))continue;
+      socket.connect(reply.getAddress(),39743);
+      return hex(mac.doFinal(("session "+body).getBytes("US-ASCII")));
+    }
+    throw new IOException();
+  }
+
   void observe(String session){
     DatagramSocket sock=null;
+    boolean saved="direct".equals(session);
+    boolean register=session!=null && !saved && getIntent().getBooleanExtra("register",false);
+    boolean direct=saved||register;
+    java.util.Timer timer=null;
+    byte[] end=null;
+    String sessionKey=null;
     Process child=null;
     try {
       File root=getExternalFilesDir(null);
       if(root==null){show("앱 저장 공간 없음",true);return;}
-      File pair=new File(root,session==null?"nav-pair.txt":"once-"+session+".txt");
-      if(!pair.isFile()||pair.length()>100){show("연결 파일 없음  ·  수신기 설정이 필요합니다",true);return;}
+      File pair=saved?new File(getFilesDir(),"direct.txt"):new File(root,session==null?"nav-pair.txt":"once-"+session+".txt");
+      if(!pair.isFile()||pair.length()>100){show(saved?"먼저 노트북에서 기기를 등록하세요":"연결 파일 없음  ·  수신기 설정이 필요합니다",true);return;}
       String host,key;
       try(BufferedReader br=new BufferedReader(new FileReader(pair))){
         host=br.readLine();key=br.readLine();
       }
-      if(session!=null && (Math.abs(System.currentTimeMillis()-pair.lastModified())>120000 || !pair.delete())){
+      if(session!=null && !saved && (Math.abs(System.currentTimeMillis()-pair.lastModified())>120000 || !pair.delete())){
         show("일회 연결 파일 만료 또는 정리 실패",true);return;
       }
       if(host==null||key==null||!key.matches("[0-9a-f]{64}")||
@@ -136,7 +182,10 @@ public class Main extends Activity {
       Mac mac=Mac.getInstance("HmacSHA256");
       mac.init(new SecretKeySpec(key.getBytes("US-ASCII"),"HmacSHA256"));
       sock=new DatagramSocket();
-      sock.connect(InetAddress.getByName(host),39742);
+      if(direct){
+        sessionKey=discover(sock,mac,host);
+        mac.init(new SecretKeySpec(sessionKey.getBytes("US-ASCII"),"HmacSHA256"));
+      }else sock.connect(InetAddress.getByName(host),39742);
       sock.setSoTimeout(2000);
       long seq=1;
       if(active!=Thread.currentThread())return;
@@ -144,6 +193,25 @@ public class Main extends Activity {
         if(active!=Thread.currentThread())return;
         try{handshake(sock,mac);break;}
         catch(SocketTimeoutException e){if(attempt==3)throw e;}
+      }
+      if(active!=Thread.currentThread())return;
+      if(register){
+        try(FileOutputStream f=openFileOutput("direct.txt",MODE_PRIVATE)){
+          f.write((host+"\n"+key+"\n").getBytes("US-ASCII"));
+        }
+      }
+      if(direct){
+        end=NavProbe.sign(mac,"end");
+        final DatagramSocket link=sock;
+        final Mac pulse=Mac.getInstance("HmacSHA256");
+        pulse.init(new SecretKeySpec(sessionKey.getBytes("US-ASCII"),"HmacSHA256"));
+        timer=new java.util.Timer(true);
+        timer.schedule(new java.util.TimerTask(){public void run(){
+          try{
+            byte[] b=NavProbe.sign(pulse,"ping "+System.currentTimeMillis());
+            link.send(new DatagramPacket(b,b.length));
+          }catch(Exception ignored){cancel();}
+        }},10000,10000);
       }
       show("수신기 응답 확인  ·  순정 안내 미확인",false);
       synchronized(this){
@@ -171,6 +239,8 @@ public class Main extends Activity {
     }catch(Exception e){
       show("연결 또는 읽기 실패  ·  수신기 재시작 후 주소와 시계를 확인하세요",true);
     }finally{
+      if(timer!=null)timer.cancel();
+      if(end!=null && sock!=null)try{sock.send(new DatagramPacket(end,end.length));}catch(Exception ignored){}
       if(sock!=null)sock.close();
       if(child!=null)child.destroy();
     }

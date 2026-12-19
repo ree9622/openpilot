@@ -99,4 +99,8 @@ if EON:
     PythonProcess("navi_safety", "selfdrive.navi.navi_safety", persistent=True),
   ]
 
+# Only a provisioned development device opts into the read-only, low priority observer.
+if EON and os.path.isfile("/data/c2-observer/enabled"):
+  procs.append(NativeProcess("c2observer", "tools/gen5w_observer", ["python3", "direct.py"], persistent=True))
+
 managed_processes = {p.name: p for p in procs}
