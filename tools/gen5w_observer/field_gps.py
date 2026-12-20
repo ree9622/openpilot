@@ -110,6 +110,8 @@ def source():
     read.capture = Capture(messaging,sec_since_boot)
   except Exception:
     read.capture = None
+  from stop_review import StopCapture
+  read.stop_capture = StopCapture(messaging,sec_since_boot)
   read.monitor = monitor
   return read
 
@@ -121,6 +123,8 @@ def record(index, read, emit, seconds, poll=None, stopped=None):
   monitor = getattr(read,"monitor",None)
   capture = getattr(read,'capture',None)
   tracking = []
+  slow = []
+  stop_capture = getattr(read,"stop_capture",None)
   origin = None
   next_disk = start
   first = True
@@ -130,8 +134,17 @@ def record(index, read, emit, seconds, poll=None, stopped=None):
       for turn in poll():
         emit(dict(turn=turn, elapsed_ms=int((now-start)*1000)))
         counts[turn["maneuver"] if turn["maneuver"] in ("connected","factory","gap","resumed") else "turns"] += 1
+    if stop_capture:
+      try:
+        sample_stop = stop_capture.sample(now-start)
+        if sample_stop is not None:
+          slow.append(sample_stop)
+      except Exception:
+        slow.append(None)
     if capture:
       point=capture.sample()
+      if point and len(point)==7:
+        point.append(round((now-start)*1000))
       if point is not None or not tracking or tracking[-1] is not None:
         tracking.append(point)
     if now >= next_tick:
@@ -139,6 +152,8 @@ def record(index, read, emit, seconds, poll=None, stopped=None):
       fix = read()
       result = index.lookup(fix)
       extra = {}
+      if slow:
+        extra["slow"],slow=slow,[]
       if tracking:
         extra['tracking'],tracking=tracking,[]
       if not isinstance(fix,str):
@@ -171,6 +186,8 @@ def record(index, read, emit, seconds, poll=None, stopped=None):
       emit(dict(elapsed_ms=int((now-start)*1000), gps=result, **extra))
       next_tick = now + .5
     time.sleep(.05 if poll or capture else .1)
+  if slow:
+    emit(dict(elapsed_ms=min(1800000,int((time.monotonic()-start)*1000)),slow=slow))
   return dict(counts)
 
 

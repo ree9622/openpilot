@@ -6,7 +6,8 @@ METHODS = ("비례·적분·미분", "증분형 역동역학", "선형 이차 �
 SETTINGS = {"LateralControlMethod": ("method_setting", 1), "OpkrSteerAngleCorrection": ("angle_adjust_deg", .1),
             "SteerActuatorDelayAdj": ("actuator_s", .01),
             "SteerRatioAdj": ("base_ratio", .01), "SteerRatioMaxAdj": ("max_ratio", .01),
-            "OpkrLiveSteerRatio": ("live_ratio_enabled", 1)}
+            "OpkrLiveSteerRatio": ("live_ratio_enabled", 1),
+            "StoppingDist": ("stop_distance_m", .1), "StoppingDistAdj": ("stop_adj", 1)}
 CHANNELS = ("carState", "liveParameters", "liveCalibration", "controlsState",
             "deviceState", "modelV2")
 

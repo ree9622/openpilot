@@ -39,7 +39,10 @@ class Capture:
         return
       if self.first is None:
         self.first = ctrl.logMonoTime
-      return [round((ctrl.logMonoTime-self.first)/1e6),code,round(a,4),round(b,4)]
+      point=[round((ctrl.logMonoTime-self.first)/1e6),code,round(a,4),round(b,4)]
+      if code==3 and hasattr(c,"steeringAngleDeg") and hasattr(s,"steer") and all(math.isfinite(v) for v in (c.steeringAngleDeg,s.steer)):
+        point.extend([round(c.steeringAngleDeg,3),round(s.steer,3),round(c.vEgo,3)])
+      return point
     except Exception:
       return
 

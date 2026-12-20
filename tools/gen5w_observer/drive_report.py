@@ -87,6 +87,10 @@ def write_report(path, labels=None, demo=False):
   report["priority"] = classify(rows,report)
   from trip_events import transitions
   report["transitions"] = transitions(rows)
+  from stop_review import analyze as stop_review
+  from wheel_review import analyze as wheel_review
+  report["low_speed"]=stop_review(rows)
+  report["wheel"]=wheel_review(rows)
   report["demo"] = demo
   counts = report["counts"]
   def value(n):
@@ -134,6 +138,10 @@ def write_report(path, labels=None, demo=False):
   head.extend(["","## 해제와 설정 속도", "비교 가능 표본 쌍 · 보조 {assist_pairs} · 설정 속도 {speed_pairs} · 읽기 오류 표본 {failures}".format(**changes),
                "같은 시점의 신호만 표시하며 원인은 미확인입니다."])
   head.extend("- {t}초 · {title} · {detail}".format(**e) for e in changes["items"])
+  slow=report["low_speed"]
+  wheel=report["wheel"]
+  head=["## 저속 브레이크 개입 · 원인 미확정","저속 표본 {}개 · 브레이크 입력 {}건".format(slow["samples"],len(slow["events"]))]+[
+    "- {t}초 · {title} · {detail}".format(**e) for e in slow["events"]]+["","직선 흔들림 검사 {}구간 · 후보 {}건".format(wheel["checked"],len(wheel["events"])),""]+head
   lines=head+[""]+lines
   if demo:
     lines.insert(0, "**가상 주행 예시 · 실차 기록 아님**")

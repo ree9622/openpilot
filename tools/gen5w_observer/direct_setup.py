@@ -50,8 +50,8 @@ def pair(call, address, nav):
   # Reuse the device-local random key after a failed registration, never print it.
   # An old standalone receiver cannot produce health samples. Preserve its records.
   key=call(cd+"test -f direct.py; cat pair.key").strip()
-  if call(cd+"if test -f trip_events.py; then echo events; fi").strip()!=b"events":
-    print("기존 수신기 보존 · 보조 해제와 설정 속도 표본은 진단 수신기 2.1부터 지원합니다.")
+  if call(cd+"if test -f stop_review.py; then echo events; fi").strip()!=b"events":
+    print("기존 수신기 보존 · 저속 정차 상세 표본은 진단 수신기 2.3부터 지원합니다.")
   if call(cd+"if grep -q ack_pulses direct.py; then echo installed; fi").strip()!=b"installed":
     print("기존 등록 폴더를 보존합니다. 자동 재접속에는 개발판 1.7 수신기가 필요합니다.")
     cd += 'test -f /data/openpilot/tools/gen5w_observer/direct.py; grep -q ack_pulses /data/openpilot/tools/gen5w_observer/direct.py; '

@@ -50,6 +50,13 @@ def generate(folder):
     h.update(method=3,accel=round(accel,3),brake=False,gas=False)
     if t in (40,145):
       rows.append(dict(elapsed_ms=i*500,turn=dict(maneuver="left" if t==40 else "right")))
+    if 15<=t<=20:
+      row["slow"]=[]
+      for k in range(5):
+        ms=int(t*1000)+100*k
+        d=(ms-15000)/1000
+        row["slow"].append([ms,.65,.56,False,d>=4,False,True,False,8-.65*d,True,8-.65*d,0,True,0,
+                            "pid",-.2,-.15,-.08,True,True])
     rows.append(row)
   rows.append({"summary":{"demo":True}})
   file.write_text("".join(json.dumps(r)+"\n" for r in rows),encoding="ascii")
