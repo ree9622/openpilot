@@ -1,0 +1,35 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>앞차 신호 유지 비교</title>
+<style>
+*{box-sizing:border-box}body{background:#eef3f7;color:#162f44;margin:auto;max-width:900px;padding:20px;font:16px/1.6 system-ui;word-break:keep-all}
+h1{font-size:clamp(25px,4vw,36px);margin:8px 0}section{background:white;border-radius:16px;padding:20px;margin:16px 0}
+select{width:100%;font:inherit;padding:9px;border-radius:8px;background:white;color:#163248}h2{font-size:18px}small{color:#4a6473}
+.row{display:grid;grid-template-columns:repeat(15,1fr);gap:3px;margin:6px 0 16px}.row span{border-radius:4px;padding:9px 0;font-weight:600;text-align:center;color:white}
+.r{background:#00695f}.v{background:#365caa}.row .n{background:#e8e9ec;color:#6b5653}b{color:#005949}a{color:#125c78}
+aside{padding:14px;border-radius:10px;background:#fff0d8}summary{cursor:pointer}table{width:100%;font-size:14px;text-align:center}td,th{padding:5px;border-bottom:1px solid #dbe3ec}
+</style>
+<small>콤마 2　/　저속 가상 관측 2.6</small><h1>앞차 신호가 약해진 뒤 15회</h1>
+<aside>처음에는 순정 앞차 신호가 있고 영상 신뢰도가 0.9입니다. 이후 같은 조건을 15회 반복했습니다. 인식을 유지한 횟수만으로 정차 안전성이나 정확도를 판단할 수 없습니다.</aside>
+<section><label for="scenario">관측 조건</label><select id="scenario"></select><p id="context"></p><small>레 = 레이더 기반　영 = 영상만 사용　– = 앞차 없음</small>
+<div id="chart"></div><small>왼쪽부터 1~15회입니다. 당근파일럿은 순정 크루즈 신호 방식의 앞차 선택 단계만 비교했습니다.</small>
+<details><summary>관측별 영상 신뢰도와 선택 결과</summary><table><thead><tr><th>회차</th><th>보정값¹</th><th>개인</th><th>오픈</th><th>당근</th></tr></thead><tbody id="rows"></tbody></table><small>¹ 최신 오픈파일럿에서 보정한 신뢰도입니다.</small></details></section>
+<section><h2>무엇이 달랐나요?</h2>개인판은 영상 신뢰도가 기준 이하가 되면 즉시 영상 후보를 제외합니다. 오픈파일럿은 신뢰도가 낮아질 때 서서히 반영하고, 당근파일럿은 약한 영상 신호가 남아 있을 때 제한된 횟수만큼 유지합니다. 신호 소실과 잘못된 물체의 잔류는 함께 검토해야 합니다.</section>
+<a href="LEAD26.md">측정 기준</a>　<a href="LEADS.csv">조건별 결과</a>　<a href="FRAMES.csv">전체 관측</a>
+<script>
+const data=__DATA__,by=id=>document.getElementById(id),select=by('scenario');
+data.forEach(([name],i)=>select.add(new Option(name,i)));select.value=5;
+function draw(){
+ const [name,[prob,valid,offset=0,distance=5.4,speed=.6],trace]=data[+select.value];
+ by('context').textContent='순정 신호 '+(valid?'유효':'무효')+' · 영상 신뢰도 '+prob+' · 가로 '+offset+'m · 거리 '+distance+'m · 내 차 '+(speed*3.6).toFixed(2)+'㎞/h';
+ by('chart').replaceChildren();by('rows').replaceChildren();
+ const values=trace.slice(1);
+ ['개인판','오픈파일럿','당근파일럿'].forEach((title,j)=>{
+ const row=document.createElement('div'),label=document.createElement('b');
+ row.className='row';label.textContent=title+' · '+values.filter(a=>a[j+2]!=='없음').length+' / 15회';
+ values.forEach((a,i)=>{const x=a[j+2],s=document.createElement('span');s.title=(i+1)+'회 · '+x;s.className=x==='레이더'?'r':x==='영상'?'v':'n';s.textContent=x==='없음'?'–':x[0];row.append(s)});
+ by('chart').append(label,row)
+ });
+ values.forEach(a=>{const tr=by('rows').insertRow();a.forEach(x=>tr.insertCell().textContent=x)})
+}
+select.onchange=draw;draw()
+</script></html>
