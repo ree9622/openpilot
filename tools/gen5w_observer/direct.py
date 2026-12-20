@@ -135,7 +135,7 @@ def serve(root, sock, read_factory=source, one=False):
     try:
       with path.open("x", encoding="ascii") as f:
         def emit(row):
-          print(json.dumps(row,allow_nan=False),file=f,flush=True)
+          print(json.dumps(row,allow_nan=False,separators=(",",":") if "tracking" in row or "slow" in row else None),file=f,flush=True)
         emit({"elapsed_ms":0,"turn":{"maneuver":"connected"}})
         counts = record(index,read_factory(),emit,900,link.poll,
                         lambda: link.stopped() or not (root/"enabled").exists() or f.tell()>4000000)

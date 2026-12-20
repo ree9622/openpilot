@@ -5,7 +5,7 @@ import sys
 import zipfile
 from pathlib import Path
 import numpy as np
-from public_torque import SHA
+
 
 
 def shake(angle,desired,speed):
@@ -58,6 +58,7 @@ def analyze(data):
 
 
 def main(src,out):
+  from public_torque import SHA
   if hashlib.sha256(src.read_bytes()).hexdigest()!=SHA:
     raise ValueError("source mismatch")
   columns=("t","vEgo","steeringAngleDeg","latAccelDesired","latAccelSteeringAngle","latAccelLocalizer")
