@@ -15,7 +15,8 @@ BASE=Path(__file__).resolve().parent
 COMMAND=("export PATH=/system/comma/usr/bin:$PATH; export PYTHONDONTWRITEBYTECODE=1; "
          "export PYTHONPATH=/data/openpilot:/data/openpilot/pyextra; "
          "p=$(command -v python3 || command -v python) || exit 11; exec \"$p\" -B -")
-LABELS={"openpilotLongitudinalControl":"콤마 종방향 제어 구성","sccBus":"크루즈 통신망 번호",
+LABELS={"UseRadarTrack":"개별 레이더 물체 신호 사용 설정",
+        "openpilotLongitudinalControl":"콤마 종방향 제어 구성","sccBus":"크루즈 통신망 번호",
         "pcmCruise":"순정 크루즈 상태 연동","radarOffCan":"차량 통신망 레이더 미사용 표시",
         "stoppingControl":"저속 정지 제어 지원 표시","vEgoStopping":"정지 전환 기준 속력 (m/s)",
         "vEgoStarting":"출발 전환 기준 속력 (m/s)","stopAccel":"정지 목표 가속도 (m/s²)",
@@ -84,6 +85,10 @@ def describe(payload):
       elif type(v) in (int,float) and math.isfinite(v):
         text=str(round(v/10,1) if key=="StoppingDist" or key.startswith("CruiseGap") else v)
       lines.append(label+" · "+text)
+  route={True:"개별 레이더 물체",False:"순정 크루즈의 앞차 정보"}.get(settings.get("UseRadarTrack"),"미확인")
+  lines.append("개인판 기준 입력 설정 · "+route+" · 실제 수신 여부는 미확인")
+  if cp.get("radarOffCan") is True:
+    lines.append("주의 · 차량 설정에서 레이더 입력 미사용 표시가 확인됐습니다.")
   if settings.get("CustomTREnabled") is True:
     lines.append("맞춤 추종 사용 중 · 동적 단계의 실제 적용 간격은 속도에 따라 달라질 수 있습니다.")
   if not cp or cp.get("unreadable") or cp.get("unsupported"):

@@ -7,7 +7,7 @@ import subprocess
 
 PARAMS=Path("/data/params/d")
 REPO=Path("/data/openpilot")
-FLAGS=("RadarDisable","StoppingDistAdj","E2ELong","CustomTREnabled","ShowStopLine")
+FLAGS=("UseRadarTrack","RadarDisable","StoppingDistAdj","E2ELong","CustomTREnabled","ShowStopLine")
 CP_FLAGS=("openpilotLongitudinalControl","pcmCruise","radarOffCan","stoppingControl")
 CP_NUM=("sccBus","vEgoStopping","vEgoStarting","stopAccel","stoppingDecelRate")
 
