@@ -1,0 +1,35 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>정지 직전의 7초</title>
+<style>
+*{box-sizing:border-box}body{background:#eff4f7;color:#142d40;margin:auto;padding:22px;max-width:850px;font:16px/1.6 system-ui;word-break:keep-all}
+section{background:white;padding:20px;border-radius:16px;margin:16px 0}small{color:#416074}h1,h2{margin:6px 0}h2{font-size:19px}
+select,input{width:100%;font:inherit;padding:10px;accent-color:#126358}select{border-radius:8px;background:white}
+strong{color:#006655}canvas{width:100%;height:40px;display:block;margin:7px 0 15px;border-radius:4px}
+aside{background:#fcf0db;padding:14px;border-radius:8px}a{color:#125c78}label{display:block;margin-top:12px}
+</style><small>콤마 2　/　가상 시험 2.4</small><h1>정지 직전의 7초</h1>
+<aside>정지한 앞차에 다가가는 가상 기록입니다. 세 코드에 같은 속도와 거리를 입력했습니다. 색은 제어 상태를 뜻하며 제동력이나 정지 성공을 나타내지 않습니다.</aside>
+<section><label for="case">시험 조건</label><select id="case"></select>
+<label for="seek">관찰 시각　<strong id="time"></strong></label><input id="seek" type="range" min="0" max="699" value="640">
+<p id="data"></p><small>앞차 추적은 융합 신호입니다. 정지 요청은 두 최신판에 넣은 가상 입력입니다.</small></section>
+<section><h2>정지 처리 상태로 전환한 시점</h2><p><strong>초록색　정지 처리</strong>　회색　속도 추종</p><div id="bars"></div>
+<small>왼쪽 0초에서 오른쪽 7초까지입니다. 주황색 선이 선택한 시각입니다.</small></section>
+<section><h2>해석할 때 주의할 점</h2>개인판은 목표 속도가 다시 오르면 가까운 거리 조건과 출발 조건이 번갈아 참이 될 수 있습니다. ‘목표 속도 반등’을 선택하면 6초부터 짧은 전환이 보입니다. 사용자의 실제 차량에서 이 현상이 발생했는지는 확인되지 않았습니다.</section>
+<a href="STOPS.csv">전환 결과</a>　<a href="BRAKE.csv">브레이크 진단</a>　<a href="STOP24.md">시험 조건과 한계</a>
+<script>
+const cases=__DATA__,el=id=>document.getElementById(id),sel=el('case'),seek=el('seek');
+cases.forEach((c,i)=>sel.add(new Option(c.label,i)));sel.value='12';
+function draw(){
+ const a=cases[+sel.value].trace,k=+seek.value,x=a[k];
+ el('time').textContent=x[0].toFixed(2)+'초';
+ el('data').textContent='모의 간격 '+x[1].toFixed(2)+'m · 바퀴 속도 '+x[2]+'㎞/h · 앞차 추적 '+(x[3]?'유지':'없음')+' · 정지 요청 '+(x[4]?'있음':'없음');
+ el('bars').replaceChildren();
+ ['개인판','오픈파일럿','당근파일럿'].forEach((title,j)=>{
+ const b=document.createElement('canvas'),label=document.createElement('div'),first=a.find(v=>v[j+5]);
+ label.textContent=title+' · '+(x[j+5]?'정지 처리':'속도 추종')+' · 첫 전환 '+(first?first[0]+'초':'없음');
+ b.width=1400;b.height=60;const ctx=b.getContext('2d');
+ a.forEach((v,i)=>{ctx.fillStyle=v[j+5]?'#007360':'#d6e1e6';ctx.fillRect(i*2,0,2,60)});
+ ctx.fillStyle='#ff8a29';ctx.fillRect(k*2-2,0,6,60);el('bars').append(label,b)
+ })
+}
+sel.onchange=seek.oninput=draw;draw()
+</script></html>
