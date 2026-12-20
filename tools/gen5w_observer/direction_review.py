@@ -74,7 +74,7 @@ def decide(text,front,back,direction):
   return ("연결 지명 일치" if 1 in signs else "반대 방향 단서"),detail
 
 
-def run(root,source,out):
+def run(root,source,out,observe=None):
   with source.open(encoding="utf-8-sig") as f:
     rows=[r for r in csv.DictReader(f) if r["방향 검토"]=="방향 보류"]
   assert len(rows)==len({r["색인 행"] for r in rows})==303
@@ -100,6 +100,7 @@ def run(root,source,out):
   def follow(link,d,forward):
     seen=set()
     names=[]
+    points=[]
     while link not in seen and d<=12000 and len(seen)<150:
       seen.add(link)
       g,rank,name,f,t=roads[link]
@@ -108,6 +109,7 @@ def run(root,source,out):
       endpoint=g.interpolate(g.length if forward else 0)
       if not row or endpoint.distance(Point(*row[1:]))>5:
         break
+      points.append((d,endpoint))
       if row[0]:
         names.append((clean(row[0]).upper(),d))
       candidates=[]
@@ -121,7 +123,7 @@ def run(root,source,out):
         break
       link=candidates[0]
       d+=roads[link][0].length
-    return names
+    return names,points
   project=Transformer.from_crs(4326,5186,always_xy=True)
   counts=Counter()
   repeats=Counter((r["카메라 구간"],r["출구 이후 거리(m)"]) for r in rows)
@@ -135,7 +137,7 @@ def run(root,source,out):
       p=Point(*project.transform(lon,lat))
       assert road==road_id(key) and g.distance(p)<=20 and roads[link][2]==key
       at=g.project(p)
-      front,back=follow(link,g.length-at,True),follow(link,at,False)
+      (front,ahead),(back,behind)=follow(link,g.length-at,True),follow(link,at,False)
       desc=raw[lat,lon,direction,key,limit]
       assert desc
       place=" / ".join(sorted(desc))
@@ -151,6 +153,8 @@ def run(root,source,out):
         status="기존 방향 재검토"
       else:
         status="보류"
+      if observe is not None:
+        observe(cid,key,place,p,ahead,behind,status,result)
       counts[status]+=1
       w.writerow([cid,key,link,row["출구 이후 거리(m)"],place,result,detail,len(front),len(back),status])
   print(counts)

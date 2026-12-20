@@ -27,7 +27,7 @@ def read(f):
                     r["latActive"]=="True" and r["steeringPressed"]=="False") for r in reader])
 
 
-def replay(cls,data):
+def replay(cls,data,observe=None):
   if not 400<=len(data)<=601 or data.shape[1]!=7 or not np.isfinite(data).all() or not np.allclose(data[:,0],np.arange(len(data))/10,atol=.001):
     return ("형식 제외",)
   base,cp=create(cls)
@@ -64,6 +64,8 @@ def replay(cls,data):
   if len(results)<100:
     return ("평가 부족",)
   a=np.asarray(results)
+  if observe is not None:
+    observe(data[300:][a[:,0].astype(int)//10],np.abs(a[:,2:]-a[:,1:2]))
   error=np.mean(np.abs(a[:,2:]-a[:,1:2]),axis=0)
   variation=np.abs(np.diff(a[:,2:],axis=0))[np.diff(a[:,0])==10].sum(axis=0)
   return ("평가",len(a),*error,*variation,friction,factor)
